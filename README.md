@@ -19,6 +19,10 @@
 ## Install
 
 ```sh
+# Arch, from SAUR (signed, updates with pacman -Syu)
+curl -fsSL https://szmelc-inc.github.io/SAUR/add | sudo bash
+sudo pacman -S sernicord-git
+
 # Arch (from the repo checkout)
 makepkg -si
 

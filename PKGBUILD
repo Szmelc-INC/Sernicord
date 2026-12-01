@@ -1,7 +1,7 @@
 # Maintainer: serainox420 <serainox@gmail.com>
 pkgname=sernicord-git
 _pkgname=sernicord
-pkgver=1.0.0.r0.g0000000
+pkgver=1.4.0.r0.g0000000
 pkgrel=1
 pkgdesc="Sernicord ~ A Better Vencord+ for devs & serniks: isolated Discord mod sideloader with power-user plugins"
 arch=('any')
@@ -9,20 +9,30 @@ url="https://github.com/Szmelc-INC/Sernicord"
 license=('GPL-3.0-or-later')
 depends=('bash' 'git' 'nodejs' 'pnpm' 'rsync' 'python' 'curl' 'tar' 'gzip')
 makedepends=('git')
+optdepends=('ffmpeg: MediaForge transcoding and probing'
+            'sox: MediaForge audio tools'
+            'yt-dlp: MediaForge downloads'
+            'mpv: MediaForge playback control'
+            'vlc: MediaForge playback control'
+            'zip: zip archives'
+            'unzip: zip extraction')
 provides=("$_pkgname")
 conflicts=("$_pkgname")
-source=("$_pkgname::git+$url.git")
+options=('!debug' '!strip')
+# Not named "sernicord": makepkg run inside a checkout (SAUR does that) would
+# try to clone over the script of the same name.
+source=("$_pkgname-src::git+$url.git")
 sha256sums=('SKIP')
 
 pkgver() {
-    cd "$_pkgname"
+    cd "$_pkgname-src"
     local ver
     ver=$(sed -n 's/^VERSION="\(.*\)"/\1/p' sernicord)
     printf '%s.r%s.g%s' "$ver" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
 package() {
-    cd "$_pkgname"
+    cd "$_pkgname-src"
     local share="$pkgdir/usr/share/$_pkgname"
 
     install -dm755 "$share"
