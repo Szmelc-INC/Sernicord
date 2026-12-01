@@ -135,6 +135,7 @@ sernicord.local.conf
 # --- Packaging / agent scratch ---------------------------------------------
 /src/
 /pkg/
+/sernicord-src/
 *.pkg.tar.*
 result
 result-*
