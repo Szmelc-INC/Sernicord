@@ -170,6 +170,12 @@ launcher_bin() {
   echo "$ROOT/discord-app/Discord/discord"
 }
 
+# The Rust launcher (0.1.x+) reads launcher.conf from its own directory and exits
+# with a bare "No such file or directory (os error 2)" when it is missing.
+launcher_conf() {
+  echo "$ROOT/discord-app/Discord/launcher.conf"
+}
+
 # ---------------------------------------------------------------------------
 # Usage / help
 # ---------------------------------------------------------------------------
@@ -462,15 +468,20 @@ fetch_discord_bootstrap() {
   fi
   mkdir -p "$dest/Discord"
   install -m 755 "$tmp/Discord/updater_bootstrap" "$tmp/Discord/discord" "$dest/Discord/"
+  if tar -xzf "$tmp/discord.tar.gz" -C "$tmp" Discord/launcher.conf 2>/dev/null; then
+    install -m 644 "$tmp/Discord/launcher.conf" "$dest/Discord/"
+  else
+    warn "Discord tarball has no Discord/launcher.conf (older launcher?)"
+  fi
   rm -rf "$tmp"
   ok "Discord bootstrap ready in discord-app/Discord/"
 }
 
 ensure_discord_bootstrap() {
-  if [[ -x "$(bootstrap_bin)" && -x "$(launcher_bin)" ]]; then
+  if [[ -x "$(bootstrap_bin)" && -x "$(launcher_bin)" && -f "$(launcher_conf)" ]]; then
     return 0
   fi
-  warn "Discord bootstrap missing at discord-app/Discord/"
+  warn "Discord bootstrap missing or incomplete at discord-app/Discord/"
   fetch_discord_bootstrap
 }
 
@@ -768,6 +779,7 @@ launch_discord() {
   launch=$(launcher_bin)
   cfg=$(discord_config)
   [[ -x "$launch" ]] || die "Missing launcher: $launch"
+  [[ -f "$(launcher_conf)" ]] || ensure_discord_bootstrap
   dist_complete || die "Refusing to launch: $TARGET build is incomplete (missing $(dist_missing)). Run: ./sernicord repair"
   info "Launching isolated Discord"
   info "Profile: $PROFILE"
@@ -1465,6 +1477,7 @@ cmd_doctor() {
 
   if [[ -x "$(bootstrap_bin)" ]]; then ok "bootstrap ok"; else warn "bootstrap missing — run ./sernicord setup"; issues=$((issues+1)); fi
   if [[ -x "$(launcher_bin)" ]]; then ok "launcher ok"; else warn "launcher missing — run ./sernicord setup"; issues=$((issues+1)); fi
+  if [[ -f "$(launcher_conf)" ]]; then ok "launcher.conf ok"; else warn "launcher.conf missing — run ./sernicord setup (launch fails with os error 2)"; issues=$((issues+1)); fi
 
   echo
   info "Privacy fence"
