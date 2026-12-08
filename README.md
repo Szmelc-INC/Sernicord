@@ -11,10 +11,8 @@
 > ### Example modules:
 > <img width="543" height="346" alt="image" src="https://github.com/user-attachments/assets/cc3c1152-ce0f-4dec-a938-adbd3f7b8cb9" />
 >
-> ### Fire memes:
->
-> <img width="300" height="501" alt="image" src="https://github.com/user-attachments/assets/f260d09d-a7bc-4b4a-8311-1f13f375f83e" />
-
+> ### Szmelc Panel
+> <img width="469" height="600" alt="image" src="https://github.com/user-attachments/assets/93f8d016-5d8d-4f63-b079-f19a8398e6c2" />
 
 ## Install
 
@@ -195,5 +193,9 @@ Sideloader and Sernicord packaging: use under the same spirit as Vencord — plu
 
 ---
 
+> ### Fire memes:
+>
+> <img width="300" height="501" alt="image" src="https://github.com/user-attachments/assets/f260d09d-a7bc-4b4a-8311-1f13f375f83e" />
+>
 > <img width="500" height="501" alt="image" src="https://github.com/user-attachments/assets/dc16b379-6518-4e3a-b002-7acf4d79b31a" />
 
