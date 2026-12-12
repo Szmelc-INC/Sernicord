@@ -253,6 +253,12 @@ export function compileEntry(e: Entry): CompiledEntry {
         .filter(Boolean)
         // Longest first so "niggas" wins over "nigga".
         .sort((a, b) => b.length - a.length);
+    // Number codes ("1488", "14 88") are literal: no repeats, no punctuation inside, and not part of a file name,
+    // price or longer number ("IMG_1488.jpg", "14,88 zł", "114888").
+    if (/^[\d\s|()]+$/.test(e.pat)) {
+        const num = [...new Set(variants)].map(v => v.split(/\s+/).join("\\s+")).join("|");
+        return { ...e, re: new RegExp(`(?<![\\p{L}\\p{N}_\\-.,#/])(?:${num})(?![\\p{L}\\p{N}_]|[.,\\-]\\d)`, "gu") };
+    }
     const body = variants.length > 24 && /\s/.test(e.pat)
         ? structuralSource(e.pat)
         : [...new Set(variants.flatMap(variantSource))].join("|");

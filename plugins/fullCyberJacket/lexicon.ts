@@ -138,7 +138,8 @@ export const LEXICON: Entry[] = [
     E("hate_religion", "slur", "zydomason*|rzydomason*"),
     E("hate_religion", "slur", "muzol(e|i|ow|om|ami|)", MED),
     E("hate_religion", "ctx", "katol(e|i|ow|om|ami|)"),
-    E("hate_origin", "slur", "ukrop(y|ow|om|ami|a|ie)", MED),
+    // Not "ukropie" / "ukropu" / "ukropem": boiling water.
+    E("hate_origin", "slur", "ukrop(y|ow|ami|a)", MED),
     E("hate_origin", "ctx", "ukrop"),
     E("hate_origin", "slur", "banderow(cy|cow|com|cami|iec|ca|ski|skie|skich)", LOW),
     E("hate_origin", "slur", "kacap(y|ow|om|ami|ie|a|)", MED),
@@ -179,7 +180,8 @@ export const LEXICON: Entry[] = [
     E("hate_religion", "group", "ateis(ci|tow|ta|tom|tami)"),
     E("hate_religion", "group", "atheist(s|)"),
     E("hate_religion", "group", "hindus(i|ow|om|ami|)"),
-    E("hate_origin", "group", "ukrain*"),
+    // People and adjectives, not the country ("na Ukrainie").
+    E("hate_origin", "group", "ukrain(iec|cy|cow|com|cami|cach|ka|ki|ek|sk*)"),
     E("hate_origin", "group", "niemc(y|ow|om|ami)"),
     E("hate_origin", "group", "germans"),
     E("hate_origin", "group", "rus(cy|kich|kim|kie|ki|ek)"),
@@ -198,7 +200,7 @@ export const LEXICON: Entry[] = [
 
     /* ================= sexual orientation / gender identity ================= */
     E("hate_lgbt", "slur", "faggot(s|)"),
-    E("hate_lgbt", "slur", "fag(s|)", MED),
+    E("hate_lgbt", "ctx", "fag(s|)"),
     E("hate_lgbt", "slur", "tranny|trannies", MED),
     E("hate_lgbt", "slur", "troon(s|)"),
     E("hate_lgbt", "slur", "pedale"),

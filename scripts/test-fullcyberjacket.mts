@@ -90,7 +90,12 @@ const MUST_HIT: [string, string?][] = [
     ["day of the rope", "extremism"],
     ["remove kebab", "extremism"],
     ["tarrant did nothing wrong", "extremism"],
-    ["the goyim know", "extremism"]
+    ["the goyim know", "extremism"],
+    ["14 88", "extremism"],
+    ["siema 1488!", "extremism"],
+    ["ukraińcy to ścierwo", "hate_origin"],
+    ["ukraińskie bydło", "hate_origin"],
+    ["fucking fags", "hate_lgbt"]
 ];
 
 const MUST_NOT_HIT = [
@@ -102,6 +107,8 @@ const MUST_NOT_HIT = [
     "ruskie pierogi", "zobacz gejzer", "brat cioteczny", "ciotka przyjechała", "skocz zobaczyć",
     "bateria zaraz zdechnie", "download", "fukushima", "kurwa jaki transport", "kurwa zaraz będę",
     "parchment", "pedały w rowerze",
+    "⤷ files: IMG_1488.jpg, DSC_1488.JPG, IMG-1488.png", "kosztuje 14,88 zł", "$14.88", "114888", "14888", "1488888",
+    "fag break", "bum a fag", "gotuj w ukropie", "kurwa, na ukrainie znowu pada", "jebać, ukraina gra dziś",
     "the gay community deserves respect", "jews celebrate hanukkah", "muzułmanie obchodzą ramadan"
 ];
 

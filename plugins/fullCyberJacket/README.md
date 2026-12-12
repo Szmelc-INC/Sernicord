@@ -117,8 +117,9 @@ The built-in lexicon covers, in Polish and English, with misspellings (`rzyd`, `
   praise of mass shooters, `the goyim know`, the 14 words)
 
 Entries that would hit everyday words are written narrowly on purpose: `Nigeria`, `niggardly`, `zajebiście`,
-`gejzer`, `brat cioteczny`, `transport`, `ruskie pierogi`, `skocz zobaczyć` and `bateria zaraz zdechnie` are
-not hits. `scripts/test-fullcyberjacket.mts` holds the hit and non-hit lists; run it after changing the lexicon:
+`gejzer`, `brat cioteczny`, `transport`, `ruskie pierogi`, `skocz zobaczyć`, `bateria zaraz zdechnie`,
+`na Ukrainie`, `gotuj w ukropie` and `fag break` are not hits. Number codes (`1488`, `14 88`) match only as
+standalone numbers, not in `IMG_1488.jpg`, `14,88 zł` or `114888`. `scripts/test-fullcyberjacket.mts` holds the hit and non-hit lists; run it after changing the lexicon:
 
 ```sh
 vencord/node_modules/.bin/tsx scripts/test-fullcyberjacket.mts
@@ -168,6 +169,7 @@ text). It sorts by newest, oldest or severity, and has a **By author** view that
 - **Mark reported**
 - **Dismiss (false positive)**
 
-Results persist locally (last 20 000). **Export ZIP** saves `findings.json`, `findings.csv` (with confidence and
+Results persist locally (up to 20 000). When full, dismissed findings go first, then new low-, medium- and
+high-confidence ones, oldest first; findings marked reported go last. **Export ZIP** saves `findings.json`, `findings.csv` (with confidence and
 every match), `links.txt` and `coverage.txt`. This is useful for handing evidence to server staff or for a
 single consolidated ticket at dis.gd/report.

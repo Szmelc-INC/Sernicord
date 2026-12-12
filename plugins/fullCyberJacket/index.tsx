@@ -206,8 +206,22 @@ async function load() {
     loaded = true;
 }
 
+/**
+ * Over the cap the least useful findings go first, oldest first within a rank: dismissed, then new low, new
+ * medium, new high; reported ones last. Low-confidence noise from a big scan never pushes out the audit trail.
+ */
+function capResults(list: Finding[]): Finding[] {
+    if (list.length <= RESULTS_CAP) return list;
+    const rank = (f: Finding) => (f.status === "dismissed" ? 0 : f.status === "reported" ? 9 : 1 + CONF_RANK[topConf(f)]);
+    const drop = new Set([...list]
+        .sort((a, b) => rank(a) - rank(b) || a.at.localeCompare(b.at))
+        .slice(0, list.length - RESULTS_CAP)
+        .map(f => f.id));
+    return list.filter(f => !drop.has(f.id));
+}
+
 async function persist() {
-    results = results.slice(-RESULTS_CAP);
+    results = capResults(results);
     await DataStore.set(RESULTS_KEY, results);
     emit();
 }
