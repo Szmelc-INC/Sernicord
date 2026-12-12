@@ -1,42 +1,36 @@
 /*
  * Sernicord FullCyberJacket — message sources (Discord search / channel history)
  * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Every request runs through the job's Pacer with Discord's own retry queue switched off
+ * (retries: 0, failImmediatelyWhenRateLimited), so a 429 reaches the Pacer at once and stops the whole
+ * job for a random cooldown instead of being retried silently every few seconds behind our back.
  */
 
 import { ChannelStore, GuildStore, RestAPI } from "@webpack/common";
 
-export const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
-
-export async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
-    for (let tries = 0; ; tries++) {
-        try {
-            return await fn();
-        } catch (e: any) {
-            const status = Number(e?.status ?? 0);
-            if (status === 429 && tries < 8) {
-                await sleep(Math.min(Number(e?.body?.retry_after ?? 2), 120) * 1000 + 250);
-                continue;
-            }
-            if ((status === 0 || status >= 500) && tries < 3) {
-                await sleep(800 * (tries + 1));
-                continue;
-            }
-            throw e;
-        }
-    }
-}
+import { Pacer, Stopped } from "./pace";
 
 export type Source =
     | { kind: "guild-search"; id: string; label: string; channelId?: string; }
     | { kind: "channel-search"; id: string; label: string; }
     | { kind: "history"; id: string; label: string; };
 
+/** Stable key of a source, for checkpoints and the coverage report. */
+export const sourceKey = (s: Source) => `${s.kind}:${s.id}${s.kind === "guild-search" && s.channelId ? `:${s.channelId}` : ""}`;
+
 export interface Bounds {
     authorId?: string;
     minId?: string;
+    /** resume point: only messages older than this id */
     maxId?: string;
-    delayMs: number;
-    abort: () => boolean;
+    pacer: Pacer;
+    /** after every page: where to continue from and, for search, Discord's hit count for that query (this page included) */
+    onPage?: (cursor: string, total?: number, pageSize?: number) => void;
+}
+
+function get(pacer: Pacer, url: string, query?: Record<string, any>): Promise<any> {
+    return pacer.request(() => RestAPI.get({ url, query, retries: 0, failImmediatelyWhenRateLimited: true } as any));
 }
 
 // Text, announcement, voice-chat and thread channels carry messages.
@@ -55,16 +49,14 @@ export function privateChannelsWith(userId: string): Source[] {
 }
 
 /** Servers you share with the user; falls back to every server you are in. */
-export async function mutualGuilds(userId: string): Promise<Source[]> {
+export async function mutualGuilds(userId: string, pacer: Pacer): Promise<Source[]> {
     const all = GuildStore.getGuilds();
     try {
-        const { body } = await withRetry(() => RestAPI.get({
-            url: `/users/${userId}/profile`,
-            query: { with_mutual_guilds: true, with_mutual_friends_count: false }
-        }));
+        const { body } = await get(pacer, `/users/${userId}/profile`, { with_mutual_guilds: true, with_mutual_friends_count: false });
         const ids: string[] = (body?.mutual_guilds ?? []).map((g: any) => g.id);
         if (ids.length) return ids.map(id => ({ kind: "guild-search" as const, id, label: all[id]?.name ?? id }));
-    } catch {
+    } catch (e: any) {
+        if (e instanceof Stopped) throw e;
         // Profile can be hidden (no mutual friend / blocked); searching every server still works.
     }
     return Object.values(all).map((g: any) => ({ kind: "guild-search" as const, id: g.id, label: g.name }));
@@ -75,16 +67,16 @@ async function* search(src: Source, b: Bounds) {
     let { maxId } = b;
     const seen = new Set<string>();
     const url = src.kind === "guild-search" ? `/guilds/${src.id}/messages/search` : `/channels/${src.id}/messages/search`;
-    while (!b.abort()) {
+    for (; ;) {
         const query: Record<string, string> = { include_nsfw: "true" };
         if (b.authorId) query.author_id = b.authorId;
         if (src.kind === "guild-search" && src.channelId) query.channel_id = src.channelId;
         if (maxId) query.max_id = maxId;
         if (b.minId) query.min_id = b.minId;
-        const res: any = await withRetry(() => RestAPI.get({ url, query }));
+        const res: any = await get(b.pacer, url, query);
         if (res.status === 202) {
             // Index still building on Discord's side.
-            await sleep((Number(res.body?.retry_after) || 2) * 1000);
+            await b.pacer.wait(Math.max(2, Number(res.body?.retry_after) || 2) * 1000, "delay");
             continue;
         }
         const hits: any[] = (res.body?.messages ?? []).map((group: any[]) => group.find(m => m.hit) ?? group[0]);
@@ -95,17 +87,17 @@ async function* search(src: Source, b: Bounds) {
             yield m;
         }
         maxId = String(fresh.reduce((a, m) => (BigInt(m.id) < a ? BigInt(m.id) : a), BigInt(fresh[0].id)) - 1n);
-        await sleep(b.delayMs);
+        b.onPage?.(maxId, Number(res.body?.total_results) || undefined, fresh.length);
     }
 }
 
 // Plain history, 100 per page, newest first. Used when there is no author to search for.
 async function* history(src: Source, b: Bounds) {
     let before = b.maxId;
-    while (!b.abort()) {
+    for (; ;) {
         const query: Record<string, string | number> = { limit: 100 };
         if (before) query.before = before;
-        const res: any = await withRetry(() => RestAPI.get({ url: `/channels/${src.id}/messages`, query }));
+        const res: any = await get(b.pacer, `/channels/${src.id}/messages`, query);
         const page: any[] = res.body ?? [];
         if (!page.length) return;
         for (const m of page) {
@@ -113,11 +105,39 @@ async function* history(src: Source, b: Bounds) {
             if (!b.authorId || m.author?.id === b.authorId) yield m;
         }
         before = page[page.length - 1].id;
+        b.onPage?.(before!);
         if (page.length < 100) return;
-        await sleep(Math.max(300, b.delayMs / 2));
     }
 }
 
 export function messages(src: Source, b: Bounds): AsyncGenerator<any> {
     return src.kind === "history" ? history(src, b) : search(src, b);
+}
+
+/**
+ * Everything a message says in words: its text, forwarded copies, embed text (bots, webhooks, link previews
+ * the author wrote), poll question and answers, attachment file names. Extra parts follow the text on their own
+ * line with a marker, so hit offsets stay valid against the stored string.
+ */
+export function messageText(m: any): string {
+    const parts: string[] = [];
+    if (m?.content) parts.push(m.content);
+    for (const s of m?.message_snapshots ?? []) {
+        const c = s?.message?.content;
+        if (c) parts.push(`⤷ forwarded: ${c}`);
+    }
+    for (const e of m?.embeds ?? []) {
+        // Link / image / video previews of other sites are not the author's words.
+        if (e?.type && e.type !== "rich") continue;
+        const bits = [e?.author?.name, e?.title, e?.description, ...(e?.fields ?? []).flatMap((f: any) => [f?.name, f?.value]), e?.footer?.text]
+            .filter(Boolean);
+        if (bits.length) parts.push(`⤷ embed: ${bits.join(" · ")}`);
+    }
+    const poll = m?.poll;
+    if (poll?.question?.text) {
+        parts.push(`⤷ poll: ${poll.question.text}${(poll.answers ?? []).map((a: any) => a?.poll_media?.text).filter(Boolean).map((t: string) => ` / ${t}`).join("")}`);
+    }
+    const files = (m?.attachments ?? []).map((a: any) => a?.filename).filter(Boolean);
+    if (files.length) parts.push(`⤷ files: ${files.join(", ")}`);
+    return parts.join("\n");
 }
