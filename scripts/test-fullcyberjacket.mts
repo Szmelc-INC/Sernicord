@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 
 import { detect, getCompiled } from "../plugins/fullCyberJacket/detect";
 import { LEXICON } from "../plugins/fullCyberJacket/lexicon";
-import { COOLDOWN_FLOOR_MS, Pacer, rangeOf, Stopped } from "../plugins/fullCyberJacket/pace";
+import { COOLDOWN_FLOOR_MS, Pacer, rangeOf, Stopped } from "../plugins/szmelc/pace";
 
 let pass = 0;
 async function t(name: string, fn: () => void | Promise<void>) {

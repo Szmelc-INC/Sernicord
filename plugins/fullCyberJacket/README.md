@@ -18,6 +18,11 @@ and report **by hand**.
 | User, everywhere | Every server you share (from their profile, falls back to all your servers) plus your DMs and group DMs with them |
 | Everyone, this channel / server | Channel history, 100 per page (slow on big servers) |
 
+With a user set, nothing walks the history: Discord's own search ("from: user") lists exactly their messages,
+25 per page, so 6 400 messages are about 257 requests. Pages go backwards by `max_id`, with no 5000-hit offset
+cap, and the status line shows the total Discord reports with an estimate of the time left at the current
+delay.
+
 You can start a scan from the settings panel, from the right-click menu on a user, message or server, or with
 `/cyberjacket scope:<channel|server|everywhere> [user]`. Review the results with `/cyberjacket-results`.
 

@@ -81,7 +81,9 @@ export async function apiGet(
     while (true) {
         throwIfAborted(signal);
         try {
-            const response = await RestAPI.get({ url, query, retries: 0 });
+            // failImmediatelyWhenRateLimited: without it Discord's HTTP layer queues a 429 and retries it
+            // silently, so the wait below never happens.
+            const response = await RestAPI.get({ url, query, retries: 0, failImmediatelyWhenRateLimited: true } as any);
             return { ok: true, body: response?.body ?? response };
         } catch (error: any) {
             if (isAbort(error) || signal.aborted) throw abortError();

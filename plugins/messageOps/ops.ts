@@ -15,7 +15,7 @@ import { CloudUpload as TCloudUpload } from "@vencord/discord-types";
 import { CloudUploadPlatform, MessageReferenceType } from "@vencord/discord-types/enums";
 import { findLazy } from "@webpack";
 import {
-    ChannelStore, Constants, GuildStore, PermissionsBits, PermissionStore, SnowflakeUtils, UserStore
+    ChannelStore, Constants, GuildStore, PermissionsBits, PermissionStore, RestAPI, SnowflakeUtils, UserStore
 } from "@webpack/common";
 import { strToU8, Zippable, zipSync } from "fflate";
 
@@ -23,7 +23,9 @@ import {
     AbortedError, ApiError, bodyOf, download, fetchRange, isSnowflake, messageInChannel,
     normalizeRange, rest, snowflakeTime, webhookExecute
 } from "./api";
-import { Limiter } from "./limiter";
+import { searchByAuthor } from "../szmelc/authorSearch";
+import { COOLDOWN_FLOOR_MS, fmtMs, Pacer } from "../szmelc/pace";
+import { Abortable, Limiter, pause } from "./limiter";
 
 const CloudUpload: typeof TCloudUpload = findLazy(m => m.prototype?.trackUploadFinished);
 
@@ -195,6 +197,50 @@ function checkTarget(opts: RunOptions, messages: any[]) {
     }
 }
 
+/**
+ * Messages of the selected authors in the range, oldest first, through Discord search (25 per page, one
+ * search per author). Null when the channel is not loaded, so the caller walks the history instead.
+ */
+async function searchAuthors(
+    job: Abortable, sel: Selection, lo: string | undefined, hi: string | undefined, progress: (n: number) => void
+): Promise<any[] | null> {
+    const ch = ChannelStore.getChannel(sel.channelId);
+    if (!ch) return null;
+    const url = ch.guild_id ? `/guilds/${ch.guild_id}/messages/search` : `/channels/${sel.channelId}/messages/search`;
+    const out = new Map<string, any>();
+    // The search bucket is far tighter than history: a random 1.5-3.5 s between pages, and any 429 stops the
+    // search for a random 30 s - 5 min (the Limiter would only wait retry_after and walk into the next one).
+    const pacer = new Pacer({
+        delay: { min: 1500, max: 3500 },
+        cooldown: { min: COOLDOWN_FLOOR_MS, max: 300_000 },
+        sleep: ms => pause(ms, job),
+        onState: st => {
+            if (st.phase === "cooldown") setStatus(`Search rate limited, resuming in ${fmtMs(st.left)} · ${out.size} found`);
+        }
+    });
+    for (const authorId of sel.authorIds) {
+        const pages = searchByAuthor({
+            authorId,
+            channelId: ch.guild_id ? sel.channelId : undefined,
+            minId: lo ? String(BigInt(lo) - 1n) : undefined,
+            maxId: hi ? String(BigInt(hi) + 1n) : undefined
+        }, {
+            get: query => pacer.request(() => RestAPI.get({ url, query, retries: 0, failImmediatelyWhenRateLimited: true } as any)),
+            wait: ms => pacer.wait(ms, "delay")
+        });
+        for await (const page of pages) {
+            for (const m of page.hits) {
+                if (m.channel_id && m.channel_id !== sel.channelId) continue;
+                if (lo && BigInt(m.id) < BigInt(lo)) continue;
+                if (hi && BigInt(m.id) > BigInt(hi)) continue;
+                out.set(m.id, m);
+            }
+            progress(out.size);
+        }
+    }
+    return [...out.values()].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+}
+
 /** Fetch + filter the range. Nothing is written. */
 export async function collect(opts: RunOptions): Promise<Plan> {
     const sel = opts.selection;
@@ -215,7 +261,30 @@ export async function collect(opts: RunOptions): Promise<Plan> {
         }
     }
 
-    for await (const page of fetchRange(limiter, scanJob, sel.channelId, lo, hi)) {
+    // Author filter: Discord search lists exactly those authors' messages in the range, a fraction of the
+    // requests a full history walk needs. System messages are not in the search index, so they keep the walk.
+    let viaSearch = false;
+    if (sel.authorIds.length && !sel.includeSystem) {
+        try {
+            const found = await searchAuthors(scanJob, sel, lo, hi, n => setStatus(`Searching authors… ${n} found`));
+            if (found) {
+                for (const m of found) {
+                    scanned++;
+                    if (matches(m, sel, text)) messages.push(m);
+                    if (sel.maxCount > 0 && messages.length >= sel.maxCount) break;
+                }
+                viaSearch = true;
+                setStatus(`${messages.length} matched via Discord search (messages from the last few seconds may not be indexed yet)`);
+            }
+        } catch (e) {
+            if (e instanceof AbortedError) throw e;
+            messages.length = 0;
+            scanned = 0;
+            setStatus(`Search failed (${(e as any)?.message ?? e}); walking the history instead…`);
+        }
+    }
+
+    if (!viaSearch) for await (const page of fetchRange(limiter, scanJob, sel.channelId, lo, hi)) {
         scanned += page.length;
         for (const m of page) {
             if (matches(m, sel, text)) messages.push(m);

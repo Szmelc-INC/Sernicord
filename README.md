@@ -161,7 +161,7 @@ Bundled plugins:
 | Plugin | Role |
 | --- | --- |
 | `helloDev` | Minimal reload stub |
-| `localArchive` | Local archives |
+| `localArchive` | Local archives; one author's messages in a channel or server come from Discord search (right-click a user or message), paged by `max_id` with no 5000-hit cap, random 2–5 s pacing and a 30 s–5 min cooldown on any rate limit |
 | `secureChat` | E2E-ish chat encrypt/decrypt (shared passphrase) |
 | `omniSearch` | Universal in-client search (`/omnisearch`) |
 | `profileVault` | Favorite settings/plugins/themes profiles; lossless switching (also from the szmelc tab), JSON import/export |
@@ -175,7 +175,7 @@ Bundled plugins:
 | `szmelc` | Szmelc™ — OG szmelc mode for the whole client + Szmelc™ HQ (the "szmelc" settings tab): modules by category with search and quick toggles, profile switching, media tools, other installs, themes, look |
 | `discloudStorage` | Turns a server into your private cloud storage (you + your bots + backups) |
 | `allMyGifs` | Bulk favorite-gif manager: dump all to a channel (URLs or files) and suck a channel's gifs into favorites |
-| `messageOps` | Move / copy / export / bulk-delete message ranges: first + last message by ID (right-click), author / text-or-`/regex/` / file / bot / pin filters; Preview, Export ZIP (with files), Copy, Move, Delete into one target as native forward, repost or webhook clone (original name + avatar, webhook created for you); consecutive messages of one author merged into one post; paced by Discord's rate limit headers, posts and deletes in parallel; Move deletes a source only after its copy landed; safety ZIP before Move / Delete (`/msgops`) |
+| `messageOps` | Move / copy / export / bulk-delete message ranges: first + last message by ID (right-click), author / text-or-`/regex/` / file / bot / pin filters (an author filter reads Discord search instead of the whole history); Preview, Export ZIP (with files), Copy, Move, Delete into one target as native forward, repost or webhook clone (original name + avatar, webhook created for you); consecutive messages of one author merged into one post; paced by Discord's rate limit headers, posts and deletes in parallel; Move deletes a source only after its copy landed; safety ZIP before Move / Delete (`/msgops`) |
 | `mediaForge` | ffmpeg / sox / yt-dlp media centre: auto-fit uploads to the channel limit, clip / edit, split, join, emoji / sticker / soundboard / screenshot makers, link downloads, mpv / VLC control, Win95 Paint (`/forge`) |
 
 Upstream Vencord gitignores `src/userplugins`; Sernicord keeps the publishable copies here instead.
