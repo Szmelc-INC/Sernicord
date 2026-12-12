@@ -171,7 +171,7 @@ Bundled plugins:
 | `secretSentinel` | Pattern watcher; alerts stored locally |
 | `megaDrop` | Large files via bashupload or chunk threads |
 | `bad2YouBad4Me` | Tolerator-T1000 — Laundry day: soften your own messages (keywords + optional LLM), live or bulk |
-| `fullCyberJacket` | Finds hate speech, threats, self-harm encouragement and extremist slogans (leet / look-alike / spacing aware) in a user's or server's messages for **manual** review and reporting; never reports by itself |
+| `fullCyberJacket` | Audits a user's or server's messages for hate speech, threats, self-harm encouragement and extremist slogans (leet / look-alike / spacing aware, PL + EN); random request delay, full stop with a 30 s–5 min random cooldown on any rate limit, pause / resume / resume-after-stop, coverage report; **manual** review and reporting only, never reports by itself |
 | `szmelc` | Szmelc™ — OG szmelc mode for the whole client + Szmelc™ HQ (the "szmelc" settings tab): modules by category with search and quick toggles, profile switching, media tools, other installs, themes, look |
 | `discloudStorage` | Turns a server into your private cloud storage (you + your bots + backups) |
 | `allMyGifs` | Bulk favorite-gif manager: dump all to a channel (URLs or files) and suck a channel's gifs into favorites |

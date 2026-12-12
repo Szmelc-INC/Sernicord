@@ -29,6 +29,8 @@ export interface DetectOptions {
     window?: number;
     skipQuotes?: boolean;
     allowlist?: string[];
+    /** Paranoid audit: ambiguous terms (tier ctx) also count on their own, as low confidence. */
+    ctxAlone?: boolean;
 }
 
 /* ---------- normalization ---------- */
@@ -189,6 +191,58 @@ function variantSource(v: string): string[] {
     return out;
 }
 
+/* Structural form for big multi-word phrases: groups stay regex alternations instead of being multiplied out
+ * ("(i will|…13) (kill|…7) (you|…8)" would otherwise be 728 variants in one 260 KB regex). Same letters, leet,
+ * repeats, separators and word gaps as compactWord; no spaced-out form, which only single words get anyway. */
+type PNode = { t: "ch"; c: string; } | { t: "sp"; } | { t: "star"; } | { t: "grp"; opts: PNode[][]; };
+
+function parsePattern(pat: string): PNode[][] {
+    let i = 0;
+    const alts = (): PNode[][] => {
+        const out: PNode[][] = [[]];
+        while (i < pat.length) {
+            const c = pat[i++];
+            if (c === ")") break;
+            const cur = out[out.length - 1];
+            if (c === "|") out.push([]);
+            else if (c === "(") cur.push({ t: "grp", opts: alts() });
+            else if (c === "*") cur.push({ t: "star" });
+            else if (/\s/.test(c)) {
+                if (cur.length && cur[cur.length - 1].t !== "sp") cur.push({ t: "sp" });
+            } else cur.push({ t: "ch", c });
+        }
+        return out;
+    };
+    return alts();
+}
+
+// 0 = at a word start, 1 = inside a word, 2 = either (after a group with an empty option)
+function emitNodes(nodes: PNode[], state: 0 | 1 | 2): [string, 0 | 1 | 2] {
+    let src = "";
+    for (const n of nodes) {
+        if (n.t === "sp") {
+            src += WORD_GAP;
+            state = 0;
+        } else if (n.t === "star") {
+            src += "\\p{L}*";
+            state = 1;
+        } else if (n.t === "ch") {
+            src += (state ? SEP_OPT : "") + (n.c === "'" ? "'?" : `${atom(n.c)}+`);
+            state = 1;
+        } else {
+            const outs = n.opts
+                .map(o => ({ len: o.length, r: emitNodes(o, state) }))
+                .sort((a, b) => b.len - a.len);
+            src += `(?:${outs.map(o => o.r[0]).join("|")})`;
+            const ends = new Set(outs.map(o => o.r[1]));
+            state = ends.size === 1 ? [...ends][0] : 2;
+        }
+    }
+    return [src, state];
+}
+
+const structuralSource = (pat: string) => `(?:${parsePattern(pat.trim()).map(a => emitNodes(a, 0)[0]).join("|")})`;
+
 export interface CompiledEntry extends Entry {
     re: RegExp;
 }
@@ -199,7 +253,15 @@ export function compileEntry(e: Entry): CompiledEntry {
         .filter(Boolean)
         // Longest first so "niggas" wins over "nigga".
         .sort((a, b) => b.length - a.length);
-    const body = [...new Set(variants.flatMap(variantSource))].join("|");
+    // Number codes ("1488", "14 88") are literal: no repeats, no punctuation inside, and not part of a file name,
+    // price or longer number ("IMG_1488.jpg", "14,88 zł", "114888").
+    if (/^[\d\s|()]+$/.test(e.pat)) {
+        const num = [...new Set(variants)].map(v => v.split(/\s+/).join("\\s+")).join("|");
+        return { ...e, re: new RegExp(`(?<![\\p{L}\\p{N}_\\-.,#/])(?:${num})(?![\\p{L}\\p{N}_]|[.,\\-]\\d)`, "gu") };
+    }
+    const body = variants.length > 24 && /\s/.test(e.pat)
+        ? structuralSource(e.pat)
+        : [...new Set(variants.flatMap(variantSource))].join("|");
     return { ...e, re: new RegExp(`(?<![\\p{L}\\p{N}])(?:${body})(?![\\p{L}\\p{N}])`, "gu") };
 }
 
@@ -256,6 +318,8 @@ export function deleet(s: string): string {
 export function mask(word: string): string {
     return word.split(" ").map(w => (w.length <= 2 ? w : w[0] + "*".repeat(w.length - 2) + w[w.length - 1])).join(" ");
 }
+
+export const CONF_RANK: Record<Confidence, number> = { low: 0, medium: 1, high: 2 };
 
 type Match = { e: CompiledEntry; start: number; end: number; tok: number; };
 
@@ -315,12 +379,23 @@ export function detect(raw: string, opts: DetectOptions = {}, custom = ""): Hit[
         if (m.e.tier === "aggr") continue;
         let context: string | undefined;
         let violent = false;
+        let conf: Confidence = m.e.conf ?? (m.e.tier === "slur" || m.e.tier === "phrase" ? "high" : "medium");
         if (m.e.tier === "group" || m.e.tier === "ctx") {
             const near = aggrs.filter(a =>
                 (a.end <= m.start || a.start >= m.end) && Math.abs(a.tok - m.tok) <= window);
-            if (!near.length) continue;
-            violent = near.some(a => a.e.violent);
-            context = text.slice(near[0].start, near[0].end);
+            if (!near.length) {
+                if (m.e.tier !== "ctx" || !opts.ctxAlone) continue;
+                conf = "low";
+            } else {
+                // Strongest reason first: a call for violence, then a firm insult, then a weak one.
+                const best = [...near].sort((a, b) =>
+                    Number(!!b.e.violent) - Number(!!a.e.violent) || CONF_RANK[b.e.conf ?? "high"] - CONF_RANK[a.e.conf ?? "high"] ||
+                    (b.end - b.start) - (a.end - a.start))[0];
+                violent = !!best.e.violent;
+                context = text.slice(best.start, best.end);
+                // A weak aggravator ("śmieci", "animals") cannot vouch for more than it is.
+                if (CONF_RANK[best.e.conf ?? "high"] < CONF_RANK[conf]) conf = best.e.conf!;
+            }
         }
         if (allowed(m.start, m.end)) continue;
 
@@ -341,7 +416,7 @@ export function detect(raw: string, opts: DetectOptions = {}, custom = ""): Hit[
             raw: rawSpan,
             canonical,
             evasion: canonical !== plainLower(rawSpan).replace(/\s+/g, " ").trim() || (!/\d/.test(m.e.pat) && /[^\p{L}\s']/u.test(normSpan)),
-            conf: m.e.conf ?? (m.e.tier === "slur" || m.e.tier === "phrase" ? "high" : "medium"),
+            conf,
             context: context && deleet(context),
             start: rawStart,
             end: rawEnd
