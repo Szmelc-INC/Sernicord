@@ -36,10 +36,11 @@ import {
 } from "@webpack/common";
 import { strToU8, zipSync } from "fflate";
 
+import { searchEta } from "../szmelc/authorSearch";
 import { cx, Empty, Pill, Sx, Tabs } from "../szmelc/kit";
+import { COOLDOWN_FLOOR_MS, fmtMs, Pacer, PacerState, rangeOf, Stopped } from "../szmelc/pace";
 import { CONF_RANK, detect, DetectOptions, Hit, mask } from "./detect";
 import { CATEGORIES, Category, Confidence } from "./lexicon";
-import { COOLDOWN_FLOOR_MS, fmtMs, Pacer, PacerState, rangeOf, Stopped } from "./pace";
 import { Bounds, guildChannels, messages, messageText, mutualGuilds, privateChannelsWith, Source, sourceKey } from "./scan";
 
 const RESULTS_KEY = "FullCyberJacket_results";
@@ -571,7 +572,12 @@ async function runScan(t: Target, resume?: Checkpoint) {
                 rep.state = "skipped (done before)";
                 continue;
             }
-            const show = () => setProgress(`[${i + 1}/${sources.length}] ${src.label}: ${rep.scanned}${rep.total ? `/${rep.total}` : ""} scanned · total ${scanned} scanned, ${found} found`);
+            const show = () => {
+                // Search sources know their size up front: 25 hits per page at the average request delay.
+                const eta = rep.total ? searchEta(rep.total - rep.scanned, (delay.min + delay.max) / 2 + 400) : 0;
+                setProgress(`[${i + 1}/${sources.length}] ${src.label}: ${rep.scanned}${rep.total ? `/${rep.total}` : ""} scanned` +
+                    `${eta > 0 ? ` (~${fmtMs(eta)} left without rate limits)` : ""} · total ${scanned} scanned, ${found} found`);
+            };
             show();
             const bounds: Bounds = {
                 authorId: t.authorId,

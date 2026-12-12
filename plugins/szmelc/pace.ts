@@ -1,5 +1,5 @@
 /*
- * Sernicord FullCyberJacket — request pacing (pure, no Discord imports; testable in node)
+ * Sernicord shared request pacing (FullCyberJacket, LocalArchive) (pure, no Discord imports; testable in node)
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * Every request goes through Pacer.request():

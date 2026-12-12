@@ -270,7 +270,7 @@ function channelActions(channel?: Channel): { id: string; label: string; run: ()
 
 const messageMenu: NavContextMenuPatchCallback = (children, props) => {
     const channel = props?.channel as Channel | undefined;
-    const message = props?.message as { id?: string; } | undefined;
+    const message = props?.message as { id?: string; author?: User; } | undefined;
     if (!channel?.id || !message?.id) return;
     const actions = [
         {
@@ -280,6 +280,24 @@ const messageMenu: NavContextMenuPatchCallback = (children, props) => {
         },
         ...channelActions(channel).filter(action => action.id !== "vc-local-archive-category")
     ];
+    // One author: Discord search lists exactly their messages instead of walking the whole history.
+    const author = message.author;
+    const guildId = guildIdOf(channel);
+    if (author?.id && guildId && !channel.isPrivate()) {
+        const label = personLabel(author);
+        actions.push(
+            {
+                id: "vc-local-archive-author-channel",
+                label: `Messages by ${label} in this channel`,
+                run: () => start({ kind: "user-search", userId: author.id, guildId, channelId: channel.id, label })
+            },
+            {
+                id: "vc-local-archive-author-server",
+                label: `Messages by ${label} in this server`,
+                run: () => start({ kind: "user-search", userId: author.id, guildId, label })
+            }
+        );
+    }
     const item = archiveMenu(actions);
     if (item) insertArchiveItem(children, item);
 };

@@ -6,8 +6,10 @@
 
 import { Logger } from "@utils/Logger";
 import { ChannelType } from "@vencord/discord-types/enums";
-import { ChannelStore, EmojiStore, GuildChannelStore, GuildRoleStore, GuildStore, StickersStore, UserStore } from "@webpack/common";
+import { ChannelStore, EmojiStore, GuildChannelStore, GuildRoleStore, GuildStore, RestAPI, StickersStore, UserStore } from "@webpack/common";
 
+import { searchByAuthor, searchEta } from "../szmelc/authorSearch";
+import { COOLDOWN_FLOOR_MS, fmtMs, Pacer, rangeOf, Stopped } from "../szmelc/pace";
 import { apiGet, fetchMessages, fetchOneMessage, messageTime, pause } from "./api";
 import { readUrl } from "./media";
 import { sanitizeSegment } from "./names";
@@ -695,60 +697,68 @@ export async function runExport(target: ExportTarget, options: ExportSettings): 
     async function exportSearch(userId: string, guildId: string, channelId: string | undefined, label: string): Promise<void> {
         root = rootFolder("user", label || "user", userId);
         const hits: any[] = [];
-        const seen = new Set<string>();
-        let offset = 0;
-        let capped = false;
         let totalResults = 0;
-        while (offset < 5000) {
-            if (signal.aborted) throw abortError();
-            if (options.pageDelayMs > 0 && offset > 0) await pause(options.pageDelayMs, signal);
-            const query: Record<string, string | number | boolean> = {
-                author_id: userId,
-                include_nsfw: true,
-                limit: 25,
-                offset
-            };
-            if (channelId) query.channel_id = channelId;
-            if (options.dateFromMs != null) query.min_id = snowflake(options.dateFromMs);
-            if (options.dateToMs != null) query.max_id = snowflake(options.dateToMs);
-            const response = await apiGet(`/guilds/${guildId}/messages/search`, query, signal, onWait);
-            if (!response.ok) {
-                if (response.status === 401) {
-                    pushError("Discord rejected the session (401). Export stopped.");
-                    throw new StopExport("401");
+        // Discord's search endpoint has a tight rate limit, and its own HTTP layer would retry 429s silently:
+        // pace every page with a random delay and stop for a random 30 s - 5 min cooldown on any rate limit.
+        const delay = rangeOf(Math.max(2000, options.pageDelayMs), Math.max(5000, options.pageDelayMs * 2));
+        const pacer = new Pacer({
+            delay,
+            cooldown: { min: COOLDOWN_FLOOR_MS, max: 300_000 },
+            onState: st => {
+                if (st.phase === "cooldown") patch({ phase: `Rate limited. Resuming in ${fmtMs(st.left)}.` }, true);
+            }
+        });
+        const stop = () => pacer.stop();
+        signal.addEventListener("abort", stop, { once: true });
+        const query = {
+            authorId: userId,
+            channelId,
+            // Exclusive bounds; the time filter below is exact.
+            minId: options.dateFromMs != null && snowflake(options.dateFromMs) !== "0" ? String(BigInt(snowflake(options.dateFromMs)) - 1n) : undefined,
+            maxId: options.dateToMs != null ? snowflake(options.dateToMs + 1) : undefined
+        };
+        try {
+            for await (const page of searchByAuthor(query, {
+                get: q => pacer.request(() => RestAPI.get({
+                    url: `/guilds/${guildId}/messages/search`, query: q, retries: 0, failImmediatelyWhenRateLimited: true
+                } as any)),
+                wait: ms => pacer.wait(ms, "delay")
+            })) {
+                if (page.total && !totalResults) totalResults = page.total;
+                for (const hit of page.hits) {
+                    const time = messageTime(hit);
+                    if (options.dateFromMs != null && time < options.dateFromMs) continue;
+                    if (options.dateToMs != null && time > options.dateToMs) continue;
+                    hits.push(hit);
                 }
-                pushError(`Message search: ${response.message}`);
-                break;
+                const left = totalResults ? searchEta(totalResults - hits.length, (delay.min + delay.max) / 2 + 400) : 0;
+                patch({
+                    phase: "Searching messages",
+                    detail: `${hits.length}${totalResults ? ` / ${totalResults}` : ""} found` +
+                        (left > 0 ? ` · ~${fmtMs(left)} left` : "") +
+                        (pacer.state.rateLimits ? ` · rate limited ×${pacer.state.rateLimits}` : "")
+                });
             }
-            const groups = Array.isArray(response.body?.messages) ? response.body.messages : [];
-            totalResults = Number(response.body?.total_results ?? totalResults) || totalResults;
-            if (!groups.length) break;
-            for (const group of groups) {
-                const list = Array.isArray(group) ? group : [group];
-                const hit = list.find(item => item?.hit === true) ?? list[0];
-                const id = String(hit?.id ?? "");
-                const authorId = String(hit?.author?.id ?? "");
-                if (!id || seen.has(id) || authorId !== userId) continue;
-                const time = messageTime(hit);
-                if (options.dateFromMs != null && time < options.dateFromMs) continue;
-                if (options.dateToMs != null && time > options.dateToMs) continue;
-                seen.add(id);
-                hits.push(hit);
+        } catch (error: any) {
+            if (error instanceof Stopped || signal.aborted) throw abortError();
+            const status = Number(error?.status ?? 0);
+            if (status === 401) {
+                pushError("Discord rejected the session (401). Export stopped.");
+                throw new StopExport("401");
             }
-            offset += groups.length;
-            patch({ phase: "Searching messages", detail: `${hits.length} found` });
-            if (groups.length < 25 || offset >= totalResults) break;
-        }
-        if (totalResults > 5000 || offset >= 5000 && totalResults > hits.length) {
-            capped = true;
-            notes.push("Discord search only returns the first 5000 matching messages.");
+            pushError(`Message search: ${error?.body?.message ?? error?.message ?? `HTTP ${status}`} (kept the ${hits.length} found so far)`);
+        } finally {
+            signal.removeEventListener("abort", stop);
         }
         await zip.addText(`${root}/user.json`, pretty({
             id: userId,
             label,
             guildId,
             channelId: channelId || "",
-            searchCapped: capped
+            // max_id paging has no offset cap any more; kept for readers of older archives
+            searchCapped: false,
+            searchTotal: totalResults,
+            found: hits.length
         }));
 
         const grouped = new Map<string, any[]>();

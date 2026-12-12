@@ -9,7 +9,7 @@
 
 import { ChannelStore, GuildStore, RestAPI } from "@webpack/common";
 
-import { Pacer, Stopped } from "./pace";
+import { Pacer, Stopped } from "../szmelc/pace";
 
 export type Source =
     | { kind: "guild-search"; id: string; label: string; channelId?: string; }
@@ -68,7 +68,8 @@ async function* search(src: Source, b: Bounds) {
     const seen = new Set<string>();
     const url = src.kind === "guild-search" ? `/guilds/${src.id}/messages/search` : `/channels/${src.id}/messages/search`;
     for (; ;) {
-        const query: Record<string, string> = { include_nsfw: "true" };
+        // Paging by max_id needs newest-first by time, not relevance.
+        const query: Record<string, string> = { include_nsfw: "true", sort_by: "timestamp", sort_order: "desc" };
         if (b.authorId) query.author_id = b.authorId;
         if (src.kind === "guild-search" && src.channelId) query.channel_id = src.channelId;
         if (maxId) query.max_id = maxId;
@@ -86,7 +87,8 @@ async function* search(src: Source, b: Bounds) {
             seen.add(m.id);
             yield m;
         }
-        maxId = String(fresh.reduce((a, m) => (BigInt(m.id) < a ? BigInt(m.id) : a), BigInt(fresh[0].id)) - 1n);
+        // max_id is exclusive ("before"): the oldest hit itself is the next bound; `seen` drops a repeat.
+        maxId = String(fresh.reduce((a, m) => (BigInt(m.id) < a ? BigInt(m.id) : a), BigInt(fresh[0].id)));
         b.onPage?.(maxId, Number(res.body?.total_results) || undefined, fresh.length);
     }
 }
