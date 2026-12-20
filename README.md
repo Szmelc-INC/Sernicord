@@ -4,7 +4,7 @@
 > System Discord and `~/.config/discord` stay untouched unless you deliberately pass `--system` (and confirm).
 >
 > [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
-> [![Arch PKGBUILD](https://img.shields.io/badge/Arch-PKGBUILD-1793d1?logo=archlinux&logoColor=white)](PKGBUILD)
+> [![Arch PKGBUILD](https://img.shields.io/badge/Arch-PKGBUILD-1793d1?logo=archlinux&logoColor=white)](packaging/arch/PKGBUILD)
 > [![Nix flake](https://img.shields.io/badge/Nix-flake-5277c3?logo=nixos&logoColor=white)](flake.nix)
 > [![Vencord](https://img.shields.io/badge/target-Vencord%20%7C%20Equicord-ff69b4)](https://github.com/Vendicated/Vencord)
 
@@ -19,10 +19,10 @@
 ```sh
 # Arch, from SAUR (signed, updates with pacman -Syu)
 curl -fsSL https://szmelc-inc.github.io/SAUR/add | sudo bash
-sudo pacman -S sernicord-git
+sudo pacman -S sernicord
 
 # Arch (from the repo checkout)
-makepkg -si
+cd packaging/arch && makepkg -si
 
 # Nix
 nix run github:Szmelc-INC/Sernicord
