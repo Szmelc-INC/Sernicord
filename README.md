@@ -77,7 +77,7 @@ Then:
 | `reinstall` | Uninject, wipe `node_modules` + `dist/`, reinstall deps, rebuild, reinject |
 | `restart` | `stop`, then `dev` |
 | `logs [N]` / `logs -f` | Tail or follow the watch log |
-| `doctor` | Toolchain, paths, build artifacts, pnpm, injection, privacy fences |
+| `wizard` | Toolchain, paths, build artifacts, pnpm, injection, privacy fences |
 | `status` / `stop` / `profiles` | Inspect or shut down |
 | `backup [out.zip]` | Zip configs, themes, QuickCSS, plugins + Discord session (`--full` adds caches, `--plugins-only` just `plugins/`) |
 | `restore <file.zip>` | Restore a backup into the current profile (`--plugins-only` / `--data-only`) |
@@ -102,7 +102,7 @@ Examples:
 ./sernicord fix
 ./sernicord repair
 ./sernicord check
-./sernicord doctor
+./sernicord wizard
 ./sernicord backup                 # → data/backups/sernicord-backup-<date>.zip
 ./sernicord restore data/backups/sernicord-backup-<date>.zip
 ./sernicord scan                   # what other Discord/Vencord data lives here?
@@ -149,7 +149,7 @@ Fences:
 3. `.githooks/pre-commit` (enable with `git config core.hooksPath .githooks`)
 
 ```sh
-./sernicord doctor    # verifies fences
+./sernicord wizard    # verifies fences
 ```
 
 ## Plugins

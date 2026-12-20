@@ -1,5 +1,5 @@
 # fish completion for sernicord
-set -l cmds dev up menu setup sync-plugins build watch inject uninject launch fix update upgrade self-update check rebuild repair reinstall restart logs doctor status stop profiles backup restore scan clean-build completion version help
+set -l cmds dev up menu setup sync-plugins build watch inject uninject launch fix update upgrade self-update check rebuild repair reinstall restart logs wizard status stop profiles backup restore scan clean-build completion version help
 
 complete -c sernicord -f
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a dev -d 'Build, sync, inject, watch, launch (default)'
@@ -22,7 +22,7 @@ complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a repair -d 'F
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a reinstall -d 'Wipe deps + dist, reinstall, rebuild, reinject'
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a restart -d 'Stop everything, then dev'
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a logs -d 'Show the watch log'
-complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a doctor -d 'Check toolchain and fences'
+complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a wizard -d 'Check toolchain and fences'
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a status -d 'Show profiles and PIDs'
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a stop -d 'Stop watch and Discord'
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a profiles -d 'List profiles'
