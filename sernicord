@@ -1289,7 +1289,7 @@ cmd_upgrade() {
       SERNICORD_PLUGINS_BEFORE="$before_plugins" exec "$ROOT/sernicord" upgrade --no-self "${ORIG_ARGS[@]}"
     fi
   else
-    warn "Packaged install (no git checkout at $ROOT) — update the package itself: yay -Syu sernicord-git / nix profile upgrade"
+    warn "Packaged install (no git checkout at $ROOT) — update the package itself: yay -Syu sernicord / nix profile upgrade"
   fi
 
   hdr "Targets"
