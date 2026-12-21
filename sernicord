@@ -212,7 +212,7 @@ ${ACC}── Maintenance ──────────────────�
   repair                   Fix pnpm, kill stale watchers, check, clean rebuild, reinject
   reinstall                Uninject, wipe node_modules + dist, reinstall, rebuild, reinject
   clean-build              Remove target dist/ (keeps sources)
-  doctor                   Check toolchain, paths, build artifacts, injection, fences
+  wizard                   Check toolchain, paths, build artifacts, injection, fences
   status                   Show profiles, targets, watch/discord PIDs
   profiles                 List local profiles
   logs [N]                 Show the last N lines of the watch log (${BLD}-f${RST} to follow)
@@ -683,7 +683,7 @@ inject_target() {
     (cd "$src" && host node scripts/runInstaller.mjs -- --install --location "$cfg")
   else
     (cd "$src" && host pnpm inject -- --location "$cfg") || \
-      die "Injector failed. Try: ./sernicord doctor"
+      die "Injector failed. Try: ./sernicord wizard"
   fi
   ok "Injected"
 }
@@ -1416,9 +1416,9 @@ cmd_logs() {
   fi
 }
 
-cmd_doctor() {
+cmd_wizard() {
   local src cfg app issues=0
-  printf '%s\n' "${BLD}Sernicord doctor${RST}"
+  printf '%s\n' "${BLD}Sernicord wizard${RST}"
   printf '  root:    %s\n' "$ROOT"
   printf '  target:  %s\n' "$TARGET"
   printf '  profile: %s\n' "$PROFILE"
@@ -1518,7 +1518,7 @@ cmd_doctor() {
 
   echo
   if (( issues )); then
-    warn "Doctor found $issues issue(s)"
+    warn "Wizard found $issues issue(s)"
     return 1
   fi
   ok "All checks passed"
@@ -1590,7 +1590,7 @@ cmd_menu() {
 ${BLD}${MAG}Sernicord${RST}  target=${CYN}$TARGET${RST}  profile=${CYN}$PROFILE${RST}  channel=${CYN}$CHANNEL${RST}
   1) Dev (build+inject+watch+launch)     7) Fix / reinject
   2) Setup                               8) Update target
-  3) Sync plugins                        9) Doctor
+  3) Sync plugins                        9) Wizard
   4) Build                               10) Status
   5) Inject                              11) Stop
   6) Launch                              12) Switch target/profile
@@ -1612,7 +1612,7 @@ EOF
       6) launch_discord || true; break ;;
       7) cmd_fix || true ;;
       8) cmd_update || true ;;
-      9) cmd_doctor || true ;;
+      9) cmd_wizard || true ;;
       10) cmd_status || true ;;
       11) stop_all || true ;;
       12)
@@ -1684,7 +1684,7 @@ main() {
     logs|log) cmd_logs ;;
     update) cmd_update ;;
     upgrade|self-update) cmd_upgrade ;;
-    doctor) cmd_doctor ;;
+    wizard|doctor) cmd_wizard ;;
     status) cmd_status ;;
     stop) stop_all ;;
     profiles) cmd_profiles ;;
