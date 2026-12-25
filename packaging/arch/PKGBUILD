@@ -1,7 +1,7 @@
 # Maintainer: serainox420 <serainox@gmail.com>
 pkgname=sernicord
 _pkgname=sernicord
-pkgver=1.4.0
+pkgver=1.5.0
 pkgrel=1
 pkgdesc="Sernicord ~ A Better Vencord+ for devs & serniks: isolated Discord mod sideloader with power-user plugins"
 arch=('any')
