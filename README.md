@@ -124,6 +124,7 @@ node --experimental-strip-types --no-warnings scripts/test-mediaforge-planner.ts
 | --- | --- | --- |
 | `sernicord` | Universal sideloader | yes |
 | `plugins/` | Your custom plugins (source of truth) | yes |
+| `bd-addons/` | BetterDiscord themes & plugins collection (ex Better-Addons) | yes |
 | `scripts/secret-scan.sh` | Pre-commit privacy guard | yes |
 | `.githooks/pre-commit` | Blocks private paths/secrets | yes |
 | `configs/` | Safe examples only | yes |
