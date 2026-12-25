@@ -16,6 +16,55 @@ DEFAULT_TARGET="vencord"
 DEFAULT_CHANNEL="stable"
 
 # ---------------------------------------------------------------------------
+# Windows (Git Bash / MSYS2). Discord there keeps its folders where Windows
+# says, not where XDG_* point, so there is no isolated profile: Sernicord works
+# with the installed Discord, as --system does elsewhere (and still asks before
+# injecting). Unix tools Git Bash lacks get stand-ins for the forms used here.
+# ---------------------------------------------------------------------------
+IS_WINDOWS=0
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) IS_WINDOWS=1 ;; esac
+if (( IS_WINDOWS )); then
+  if ! command -v rsync >/dev/null 2>&1; then
+    # rsync -a [--delete] SRC/ DEST/: copy the contents of SRC into DEST
+    rsync() {
+      local del=0
+      while [[ "${1:-}" == -* ]]; do [[ "$1" == --delete ]] && del=1; shift; done
+      local src=${1%/} dest=${2%/}
+      if (( del )); then rm -rf "$dest"; fi
+      mkdir -p "$dest" && cp -a "$src"/. "$dest"/
+    }
+  fi
+  command -v nohup >/dev/null 2>&1 || nohup() { "$@"; }
+  # The python3 in WindowsApps only opens the Store; py -3 is the real launcher.
+  if ! python3 -c '' >/dev/null 2>&1; then
+    if command -v py >/dev/null 2>&1; then python3() { py -3 "$@"; }
+    elif command -v python >/dev/null 2>&1; then python3() { python "$@"; }
+    fi
+  fi
+fi
+
+# winpath PATH: the form native Windows programs read (C:/...); unchanged elsewhere
+winpath() { if (( IS_WINDOWS )); then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
+
+# Windows Discord of the channel: its program and its install folder
+discord_exe() {
+  case "$CHANNEL" in
+    ptb) echo DiscordPTB.exe ;;
+    canary) echo DiscordCanary.exe ;;
+    *) echo Discord.exe ;;
+  esac
+}
+windows_discord_dir() { echo "$(cygpath -u "$LOCALAPPDATA")/$(basename "$(discord_exe)" .exe)"; }
+
+discord_running() {
+  if (( IS_WINDOWS )); then
+    tasklist //FI "IMAGENAME eq $(discord_exe)" //NH 2>/dev/null | grep -qi "$(discord_exe)"
+  else
+    pgrep -f "$(discord_config)" >/dev/null 2>&1
+  fi
+}
+
+# ---------------------------------------------------------------------------
 # Color engine — Szmelc brand palette
 #   accent  cyan      #1f8a8a (CLI lift of #105c5c)
 #   danger  red       #b83a3a (CLI lift of #750f0f)
@@ -235,6 +284,7 @@ ${ACC}── Options ───────────────────�
   ${SILVER}--profile${RST} NAME           Isolated data profile (default: ${DEFAULT_PROFILE})
   ${SILVER}--channel${RST} NAME           Discord channel: stable | ptb | canary (default: stable)
   ${SILVER}--system${RST}                 ${DANGER}DANGEROUS${RST}: operate on system Discord (requires confirm)
+                           ${DIM}always on under Windows (Git Bash): no isolated Discord there${RST}
   ${SILVER}--no-launch${RST}              Skip launching Discord (dev/up)
   ${SILVER}--no-watch${RST}               Skip starting file watch (dev/up)
   ${SILVER}--prod${RST}                   Production build instead of --dev
@@ -366,7 +416,9 @@ apply_profile_env() {
 }
 
 discord_config() {
-  if (( USE_SYSTEM )); then
+  if (( USE_SYSTEM && IS_WINDOWS )); then
+    windows_discord_dir
+  elif (( USE_SYSTEM )); then
     echo "${XDG_CONFIG_HOME:-$HOME/.config}/discord"
   else
     resolve_discord_config "$PROFILE"
@@ -425,6 +477,11 @@ ensure_deps() {
 repair_pnpm() {
   local src want base dir pkg
   src=$(target_src "$TARGET")
+  if (( IS_WINDOWS )); then # the native-binary mix-up is a Linux one
+    (cd "$src" && host pnpm -v >/dev/null 2>&1) || die "pnpm fails in $src — run: cd $src && pnpm -v"
+    ok "pnpm $(cd "$src" && host pnpm -v)"
+    return 0
+  fi
   want=$(node -p "(require('$src/package.json').packageManager || '').replace(/^pnpm@/, '')" 2>/dev/null || true)
   [[ -n "$want" ]] || return 0
   base="${HOST_XDG_DATA_HOME:-$HOME/.local/share}/pnpm/.tools/pnpm"
@@ -488,6 +545,10 @@ ensure_discord_bootstrap() {
 ensure_client() {
   local cfg boot
   cfg=$(discord_config)
+  if (( IS_WINDOWS )); then
+    [[ -f "$cfg/Update.exe" ]] || die "Discord ($CHANNEL) is not installed in $(winpath "$cfg"): get it from https://discord.com/download or run: winget install Discord.Discord"
+    return 0
+  fi
   mkdir -p "$cfg"
   if [[ -x "$cfg/Discord" ]]; then
     return 0
@@ -507,6 +568,7 @@ ensure_client() {
 
 skip_host_update() {
   local cfg path
+  (( IS_WINDOWS )) && return 0 # the installed Discord's settings are the user's
   cfg=$(discord_config)
   path="$cfg/settings.json"
   python3 - "$path" <<'PY'
@@ -740,6 +802,9 @@ stop_watch() {
   f=$(watch_pid_file)
   if watch_running; then
     pid=$(cat "$f")
+    if (( IS_WINDOWS )); then # pnpm and node are Windows processes: end the whole tree
+      taskkill //T //F //PID "$(cat "/proc/$pid/winpid" 2>/dev/null || echo "$pid")" >/dev/null 2>&1 || true
+    fi
     pkill -P "$pid" 2>/dev/null || true
     kill "$pid" 2>/dev/null || true
     rm -f "$f"
@@ -756,7 +821,12 @@ stop_all() {
   local cfg
   stop_watch
   cfg=$(discord_config)
-  if pgrep -f "$cfg" >/dev/null 2>&1; then
+  if (( IS_WINDOWS )) && discord_running; then
+    taskkill //F //IM "$(discord_exe)" >/dev/null 2>&1 || true
+    ok "Stopped $(discord_exe)"
+  elif (( IS_WINDOWS )); then
+    info "$(discord_exe) is not running"
+  elif pgrep -f "$cfg" >/dev/null 2>&1; then
     pkill -f "$cfg" || true
     ok "Stopped Discord for profile '$PROFILE'"
   else
@@ -766,6 +836,16 @@ stop_all() {
 
 launch_discord() {
   local launch cfg
+  if (( IS_WINDOWS )); then
+    cfg=$(discord_config)
+    ensure_client
+    # A Discord update brings a new, unpatched app-* folder: inject again.
+    is_patched || inject_target
+    dist_complete || die "Refusing to launch: $TARGET build is incomplete (missing $(dist_missing)). Run: ./sernicord repair"
+    info "Starting $(discord_exe) ($CHANNEL) from $(winpath "$cfg")"
+    "$cfg/Update.exe" --processStart "$(discord_exe)"
+    return 0
+  fi
   apply_profile_env
   ensure_client
   skip_host_update
@@ -1348,6 +1428,7 @@ cmd_fix() {
 # Kill watchers of this target that lost their pid file (they keep rewriting dist/)
 kill_orphan_watch() {
   local src pid
+  (( IS_WINDOWS )) && return 0 # no /proc/PID/cwd for Windows processes
   src=$(realpath "$(target_src "$TARGET")")
   for pid in $(pgrep -f 'scripts/build/build.mjs --watch' || true); do
     [[ "$(realpath "/proc/$pid/cwd" 2>/dev/null)" == "$src" ]] || continue
@@ -1543,7 +1624,7 @@ cmd_status() {
   else
     echo "  patch:   none"
   fi
-  if pgrep -f "$cfg" >/dev/null 2>&1; then
+  if discord_running; then
     echo "  discord: running"
   else
     echo "  discord: stopped"
@@ -1659,6 +1740,8 @@ cmd_completion() {
 main() {
   ORIG_ARGS=("$@")
   parse_args "$@"
+  # Windows has no isolated Discord (see the top): always the installed one.
+  if (( IS_WINDOWS && ! USE_SYSTEM )); then USE_SYSTEM=1; fi
   case "$CMD" in
     version) echo "sernicord ${VERSION}"; return ;;
     completion) cmd_completion "${CMD_ARG:-}"; return ;;

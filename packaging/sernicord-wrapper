@@ -1,14 +1,30 @@
 #!/usr/bin/env bash
-# Packaged entry point: the sideloader writes clones, builds and profiles next to
-# itself, so mirror the read-only install into a writable workspace and run there.
+# Entry point outside a checkout: the sideloader writes clones, builds and
+# profiles next to itself, so mirror the read-only install into a writable
+# workspace and run there. Used by the Arch package (SHARE is filled in) and by
+# Szmelc Core, which keeps a clone and runs this file from it.
 set -euo pipefail
 
 SHARE="@SHARE@"
-WORKSPACE="${SERNICORD_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/sernicord}"
+# Not filled in: this file is in a clone, whose root is one level up.
+if [[ $SHARE == "@""SHARE@" ]]; then
+  SHARE=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+fi
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) [[ -n ${LOCALAPPDATA:-} ]] && DATA=$(cygpath -u "$LOCALAPPDATA") ;;
+esac
+WORKSPACE="${SERNICORD_HOME:-$DATA/sernicord}"
 
 mkdir -p "$WORKSPACE"
-# --update keeps plugin edits that are newer than the packaged copy.
-rsync -a --update --chmod=u+w "$SHARE/" "$WORKSPACE/"
+# --update keeps plugin edits that are newer than the installed copy; the
+# clone's .git stays out, updates come through the installer.
+if command -v rsync >/dev/null 2>&1; then
+  rsync -a --update --exclude=.git --chmod=u+w "$SHARE/" "$WORKSPACE/"
+else
+  tar -C "$SHARE" --exclude=./.git -cf - . | tar -C "$WORKSPACE" --keep-newer-files -xf - 2>/dev/null || true
+  chmod -R u+w "$WORKSPACE"
+fi
 
 export SERNICORD_COMPLETIONS="$SHARE/completions"
 exec "$WORKSPACE/sernicord" "$@"

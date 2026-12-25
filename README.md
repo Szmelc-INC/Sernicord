@@ -27,10 +27,25 @@ cd packaging/arch && makepkg -si
 # Nix
 nix run github:Szmelc-INC/Sernicord
 nix profile install github:Szmelc-INC/Sernicord
+
+# Any system with Szmelc Core, Windows included
+szmelc install sernicord
 ```
 
+```powershell
+# Windows (PowerShell): Szmelc Core, then Sernicord; it runs in Git for Windows' bash
+irm https://szmelc-inc.github.io/szmelc-core/get.ps1 | iex; szmelc install sernicord
+```
+
+**Windows** (best effort, Git Bash): Discord there keeps its folders where Windows says, not where `XDG_*`
+point, so there are no isolated profiles. Sernicord builds the plugins and injects them into your installed
+Discord (`%LOCALAPPDATA%\Discord`, `DiscordPTB` or `DiscordCanary` by `--channel`), as `--system` does on
+Linux, and asks first. `sernicord launch` injects again after a Discord update and starts it. Needs `git`,
+`node`, `pnpm`; `rsync` and `python3` are optional there. The workspace is `%LOCALAPPDATA%\sernicord`.
+
 Packaged installs keep the code read-only under `/usr/share/sernicord` (or the Nix store) and run from a
-writable workspace at `${SERNICORD_HOME:-~/.local/share/sernicord}`, synced on every start. Shell completion
+writable workspace at `${SERNICORD_HOME:-~/.local/share/sernicord}`, synced on every start; so does Szmelc Core,
+which keeps a clone and runs `packaging/sernicord-wrapper` from it. Shell completion
 for bash, zsh and fish is installed automatically; `sernicord completion <bash|zsh|fish>` prints it.
 
 ## Quick start
