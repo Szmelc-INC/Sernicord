@@ -1,5 +1,5 @@
 # fish completion for sernicord
-set -l cmds dev up menu setup sync-plugins build watch inject uninject launch fix update upgrade self-update check rebuild repair reinstall restart logs wizard status stop profiles backup restore scan clean-build completion version help
+set -l cmds dev up menu setup sync-plugins build watch inject uninject launch fix update upgrade self-update check rebuild repair reinstall restart logs wizard status stop profiles backup restore scan clean-build desktop-shortcut completion version help
 
 complete -c sernicord -f
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a dev -d 'Build, sync, inject, watch, launch (default)'
@@ -30,6 +30,7 @@ complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a backup -d 'Z
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a restore -d 'Restore a sernicord backup zip'
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a scan -d 'Find other Discord/Vencord traces'
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a clean-build -d 'Remove target dist/'
+complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a desktop-shortcut -d 'Put a launcher on the desktop'
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a completion -d 'Print shell completion'
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a version -d 'Print version'
 complete -c sernicord -n "not __fish_seen_subcommand_from $cmds" -a help -d 'Show help'

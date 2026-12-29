@@ -38,6 +38,12 @@
               --zsh completions/_sernicord \
               --fish completions/sernicord.fish
 
+            install -Dm644 packaging/desktop/szmelc-sernicord.desktop -t "$out/share/applications"
+            install -Dm644 packaging/desktop/sernicord.svg -t "$out/share/icons/hicolor/scalable/apps"
+            for s in 256 128 64 32; do
+              install -Dm644 "packaging/desktop/sernicord-$s.png" "$out/share/icons/hicolor/''${s}x$s/apps/sernicord.png"
+            done
+
             install -Dm644 README.md $out/share/doc/sernicord/README.md
             install -Dm644 plugins/README.md $out/share/doc/sernicord/plugins.md
             runHook postInstall

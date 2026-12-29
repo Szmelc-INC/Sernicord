@@ -50,6 +50,14 @@ package() {
     install -Dm644 completions/_sernicord "$pkgdir/usr/share/zsh/site-functions/_sernicord"
     install -Dm644 completions/sernicord.fish "$pkgdir/usr/share/fish/vendor_completions.d/sernicord.fish"
 
+    # Named like Szmelc Core's per-user launcher, which then overrides this one.
+    local s
+    install -Dm644 packaging/desktop/szmelc-sernicord.desktop -t "$pkgdir/usr/share/applications"
+    install -Dm644 packaging/desktop/sernicord.svg -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+    for s in 256 128 64 32; do
+      install -Dm644 "packaging/desktop/sernicord-$s.png" "$pkgdir/usr/share/icons/hicolor/${s}x$s/apps/sernicord.png"
+    done
+
     install -Dm644 README.md "$pkgdir/usr/share/doc/$_pkgname/README.md"
     install -Dm644 plugins/README.md "$pkgdir/usr/share/doc/$_pkgname/plugins.md"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

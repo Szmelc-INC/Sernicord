@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Sernicord
+GenericName=Discord mod sideloader
+Comment=Build, inject and launch an isolated modded Discord
+Exec=sernicord menu
+TryExec=sernicord
+Icon=sernicord
+Terminal=true
+Categories=Network;InstantMessaging;ConsoleOnly;X-Szmelc;
+Keywords=szmelc;discord;vencord;equicord;plugins;
+StartupNotify=false

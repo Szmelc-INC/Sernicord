@@ -48,6 +48,9 @@ writable workspace at `${SERNICORD_HOME:-~/.local/share/sernicord}`, synced on e
 which keeps a clone and runs `packaging/sernicord-wrapper` from it. Shell completion
 for bash, zsh and fish is installed automatically; `sernicord completion <bash|zsh|fish>` prints it.
 
+The Arch and Nix packages add a menu entry with an icon (it opens `sernicord menu`). For a shortcut on the
+desktop too, run `sernicord desktop-shortcut`; it also works from a checkout.
+
 ## Quick start
 
 ```sh
@@ -93,6 +96,7 @@ Then:
 | `restart` | `stop`, then `dev` |
 | `logs [N]` / `logs -f` | Tail or follow the watch log |
 | `wizard` | Toolchain, paths, build artifacts, pnpm, injection, privacy fences |
+| `desktop-shortcut` | Put a launcher on the desktop (Linux) |
 | `status` / `stop` / `profiles` | Inspect or shut down |
 | `backup [out.zip]` | Zip configs, themes, QuickCSS, plugins + Discord session (`--full` adds caches, `--plugins-only` just `plugins/`) |
 | `restore <file.zip>` | Restore a backup into the current profile (`--plugins-only` / `--data-only`) |

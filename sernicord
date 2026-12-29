@@ -276,6 +276,7 @@ ${ACC}── Backup / migration ────────────────
                            ${DIM}imports into Sernicord (no import without an explicit --import)${RST}
 
 ${ACC}── Misc ─────────────────────────────────────────────${RST}
+  desktop-shortcut         Put a Sernicord launcher on the desktop (Linux)
   completion SHELL         Print shell completion: bash | zsh | fish
   version | help           Version / this help
 
@@ -1722,6 +1723,37 @@ EOF
   done
 }
 
+# Copies the installed menu launcher to the desktop. A plain checkout has none
+# installed, so there it writes one that points at this script and its icon.
+cmd_desktop_shortcut() {
+  if (( IS_WINDOWS )); then die "desktop-shortcut is for Linux desktops"; fi
+  local name=szmelc-sernicord.desktop dir="" src="" d line
+  local -a dirs
+  IFS=: read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  for d in "${dirs[@]}"; do
+    if [[ -f $d/applications/$name ]]; then src="$d/applications/$name"; break; fi
+  done
+  if command -v xdg-user-dir >/dev/null 2>&1; then dir=$(xdg-user-dir DESKTOP 2>/dev/null) || dir=""; fi
+  dir="${dir:-$HOME/Desktop}"
+  if [[ -n $src ]]; then
+    install -Dm755 "$src" "$dir/$name"
+  elif [[ -f $ROOT/packaging/desktop/$name ]]; then
+    mkdir -p "$dir"
+    while IFS= read -r line; do
+      case "$line" in
+        Exec=*) line="Exec=\"$ROOT/sernicord\" menu" ;;
+        TryExec=*) line="TryExec=$ROOT/sernicord" ;;
+        Icon=*) line="Icon=$ROOT/packaging/desktop/sernicord.svg" ;;
+      esac
+      printf '%s\n' "$line"
+    done < "$ROOT/packaging/desktop/$name" > "$dir/$name"
+    chmod 755 "$dir/$name"
+  else
+    die "No installed launcher ($name) found; update the sernicord package first"
+  fi
+  ok "Desktop shortcut: $dir/$name"
+}
+
 cmd_completion() {
   local shell="$1" dir
   # Installed layout ships completions next to the script; packaged wrappers set SERNICORD_COMPLETIONS.
@@ -1745,6 +1777,7 @@ main() {
   case "$CMD" in
     version) echo "sernicord ${VERSION}"; return ;;
     completion) cmd_completion "${CMD_ARG:-}"; return ;;
+    desktop-shortcut) cmd_desktop_shortcut; return ;;
   esac
   mkdir -p "$ROOT/data" "$CLIENTS_DIR"
 
