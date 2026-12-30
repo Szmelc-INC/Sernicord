@@ -1,0 +1,415 @@
+/**
+ * @name C0balt-60
+ * @author sx66
+ * @forked ungiglio (Discordia)
+ * @version 0.0.7.8
+ * @description Aquamarine frosted glass theme, inspired by radiation (patched for performance)
+ */
+
+/* Base theme + modules (upstream) */
+@import url("https://ungiglio.github.io/DiscordDiscordia/AWKGLASS/v2.awkglass.css");
+@import url("https://ungiglio.github.io/DiscordDiscordia/awkglass_code/colored_mentions/mentions.css");
+@import url("https://ungiglio.github.io/DiscordDiscordia/awkglass_code/colored_userlist/userlist.css");
+@import url("https://ungiglio.github.io/DiscordDiscordia/awkglass_code/title_bar/custom_title.css");
+
+
+
+/* =========================================================
+   PERF TOGGLES (edit here)
+   ========================================================= */
+:root {
+  /* 1 = full effects, 0 = lighter (no blur, no dim) */
+  --sr-perf: 1;
+
+  /* when --sr-perf: 0 */
+  --sr-perf-blur: 0px;
+  --sr-perf-dim: 1;
+}
+
+/* =========================================================
+   BACKGROUND SLIDESHOW CONFIG (edit here first)
+   ========================================================= */
+:root {
+  /* Enable/disable the custom slideshow layer */
+  --sr-bg-enabled: 1; /* 1 = on, 0 = off */
+
+  /* Timing */
+  --sr-bg-change: 60s;   /* how long each image stays "current" */
+  --sr-bg-swap: 120s;    /* MUST be change*2 (because 2 layers alternate) */
+  --sr-bg-count: 6;      /* MUST match how many --sr-bg-N entries you define */
+  --sr-bg-cycle: 360s;   /* MUST be change*count (e.g. 60s*6 = 360s) */
+
+  /* Crossfade feel */
+  --sr-bg-dim: 0.52;     /* overall dim (lower = brighter) */
+  --sr-bg-blur: 10px;    /* background blur (lower = faster) */
+  --sr-bg-scale: 1.06;   /* slight zoom to hide edges */
+
+  /* Order mode (CSS can’t truly randomize; see presets below) */
+  --sr-bg-mode: indexed; /* indexed | random */
+  --sr-bg-seq: 1;        /* 1..4 (different pre-shuffled sequences) */
+
+  /* NICE GIF COLLECTION: https://imgur.com/a/AmKrzp1 */
+
+  /* Your images (GIFs work, but are heavy) */
+  --sr-bg-1: url("https://i.imgur.com/kXamYkS.gif");
+  --sr-bg-2: url("https://i.imgur.com/e8S8vrv.gif");
+  --sr-bg-3: url("https://i.imgur.com/9reIvv1.gif");
+  --sr-bg-4: url("https://i.imgur.com/C267qmr.gif");
+  --sr-bg-5: url("https://i.imgur.com/Ul93IUw.gif");
+  --sr-bg-6: url("https://i.imgur.com/C5Q5Mzk.gif");
+}
+
+/* =========================================================
+   BACKGROUND SLIDESHOW ENGINE (2-layer crossfade)
+   - PATCH: hue drift moved here (NOT on whole app)
+   ========================================================= */
+#app-mount::before,
+#app-mount::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+
+  /* PATCH: keep drift/filters on background only (much cheaper) */
+  filter:
+    hue-rotate(var(--sr-hue))
+    blur(var(--sr-bg-blur))
+    brightness(var(--sr-bg-dim));
+  transform: scale(var(--sr-bg-scale));
+  will-change: opacity, background-image;
+
+  opacity: calc(var(--sr-bg-enabled) * 1);
+}
+
+/* PERF mode: kill blur + dim quickly */
+:root[style*="--sr-perf: 0"] #app-mount::before,
+:root[style*="--sr-perf: 0"] #app-mount::after {
+  filter:
+    hue-rotate(var(--sr-hue))
+    blur(var(--sr-perf-blur))
+    brightness(var(--sr-perf-dim));
+}
+
+/* Make sure the actual app sits above the slideshow layer */
+#app-mount > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Layer A (odd images: 1/3/5/...) */
+#app-mount::before {
+  animation:
+    srBgFadeA var(--sr-bg-swap) ease-in-out infinite,
+    srBgImagesA var(--sr-bg-cycle) steps(1, end) infinite;
+}
+
+/* Layer B (even images: 2/4/6/...) */
+#app-mount::after {
+  animation:
+    srBgFadeB var(--sr-bg-swap) ease-in-out infinite,
+    srBgImagesB var(--sr-bg-cycle) steps(1, end) infinite;
+}
+
+@keyframes srBgFadeA {
+  0%   { opacity: calc(var(--sr-bg-enabled) * 1); }
+  45%  { opacity: calc(var(--sr-bg-enabled) * 1); }
+  50%  { opacity: 0; }
+  95%  { opacity: 0; }
+  100% { opacity: calc(var(--sr-bg-enabled) * 1); }
+}
+@keyframes srBgFadeB {
+  0%   { opacity: 0; }
+  45%  { opacity: 0; }
+  50%  { opacity: calc(var(--sr-bg-enabled) * 1); }
+  95%  { opacity: calc(var(--sr-bg-enabled) * 1); }
+  100% { opacity: 0; }
+}
+
+/* ---------------------------------------------------------
+   IMAGE ASSIGNMENT (indexed order)
+   --------------------------------------------------------- */
+@keyframes srBgImagesA {
+  0%       { background-image: var(--sr-bg-1); }
+  33.333%  { background-image: var(--sr-bg-3); }
+  66.666%  { background-image: var(--sr-bg-5); }
+  100%     { background-image: var(--sr-bg-1); }
+}
+@keyframes srBgImagesB {
+  0%       { background-image: var(--sr-bg-2); }
+  33.333%  { background-image: var(--sr-bg-4); }
+  66.666%  { background-image: var(--sr-bg-6); }
+  100%     { background-image: var(--sr-bg-2); }
+}
+
+/* ---------------------------------------------------------
+   “RANDOM” ORDER (practical CSS workaround)
+   - PATCH: removed :has() (can be expensive)
+   --------------------------------------------------------- */
+:root {
+  /* Preset 1 (default): 1-2-3-4-5-6 */
+  --sr-odd-1: var(--sr-bg-1);
+  --sr-odd-2: var(--sr-bg-3);
+  --sr-odd-3: var(--sr-bg-5);
+  --sr-even-1: var(--sr-bg-2);
+  --sr-even-2: var(--sr-bg-4);
+  --sr-even-3: var(--sr-bg-6);
+}
+
+/* Preset 2: 3-6-1-4-5-2 */
+:root[style*="--sr-bg-seq: 2"] {
+  --sr-odd-1: var(--sr-bg-3);
+  --sr-odd-2: var(--sr-bg-1);
+  --sr-odd-3: var(--sr-bg-5);
+  --sr-even-1: var(--sr-bg-6);
+  --sr-even-2: var(--sr-bg-4);
+  --sr-even-3: var(--sr-bg-2);
+}
+
+/* Preset 3: 5-4-1-2-3-6 */
+:root[style*="--sr-bg-seq: 3"] {
+  --sr-odd-1: var(--sr-bg-5);
+  --sr-odd-2: var(--sr-bg-1);
+  --sr-odd-3: var(--sr-bg-3);
+  --sr-even-1: var(--sr-bg-4);
+  --sr-even-2: var(--sr-bg-2);
+  --sr-even-3: var(--sr-bg-6);
+}
+
+/* Preset 4: 2-5-6-1-4-3 */
+:root[style*="--sr-bg-seq: 4"] {
+  --sr-odd-1: var(--sr-bg-2);
+  --sr-odd-2: var(--sr-bg-6);
+  --sr-odd-3: var(--sr-bg-4);
+  --sr-even-1: var(--sr-bg-5);
+  --sr-even-2: var(--sr-bg-1);
+  --sr-even-3: var(--sr-bg-3);
+}
+
+/* When mode=random, override the keyframes to use preset variables */
+:root[style*="--sr-bg-mode: random"] {
+  /* no visual rules here; keyframes below read the vars */
+}
+
+:root[style*="--sr-bg-mode: random"] @keyframes srBgImagesA { }
+:root[style*="--sr-bg-mode: random"] @keyframes srBgImagesB { }
+
+/* NOTE: CSS can’t conditionally “switch” keyframes cleanly everywhere.
+   If you actually use random mode, replace the two keyframes above
+   (srBgImagesA/B) with the ones below (manual swap).
+*/
+/*
+@keyframes srBgImagesA {
+  0%       { background-image: var(--sr-odd-1); }
+  33.333%  { background-image: var(--sr-odd-2); }
+  66.666%  { background-image: var(--sr-odd-3); }
+  100%     { background-image: var(--sr-odd-1); }
+}
+@keyframes srBgImagesB {
+  0%       { background-image: var(--sr-even-1); }
+  33.333%  { background-image: var(--sr-even-2); }
+  66.666%  { background-image: var(--sr-even-3); }
+  100%     { background-image: var(--sr-even-1); }
+}
+*/
+
+/* =========================================================
+   THEME VARIABLES (Discordia fork palette)
+   ========================================================= */
+:root {
+  --rgb-highlight: 30, 190, 205;
+  --rgb-close-button: 255, 64, 96;
+  --rgb-online-color: 0, 255, 210;
+  --rgb-afk-color: 255, 230, 80;
+  --rgb-dnd-color: 255, 70, 70;
+  --rgb-streaming-color: 140, 80, 255;
+  --status-danger-rgb: rgb(255, 64, 96);
+
+  --transition-time: .3s;
+
+  --custom-title-text: "Strontium-90";
+  --custom-title-font-size: 14px;
+  --custom-title-font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, var(--font-primary);
+
+  --custom-channel-header-color: rgb(200, 255, 255);
+  --custom-channel-icon: rgb(70, 190, 205);
+  --channel-icon: rgb(70, 190, 205) !important;
+  --custom-selected-channel-color: rgb(110, 255, 230);
+
+  --cat-custom-color-rgba: 45, 165, 180;
+  --cat-custom-color: rgb(var(--cat-custom-color-rgba));
+
+  --custom-spoiler-color: rgb(60, 220, 210) !important;
+
+  --darkPurple-background: rgb(0, 10, 16);
+
+  --custom-image-url: var(--sr-bg-1);
+
+  --app-blur: 10px;
+
+  --sr-frame-cyan: rgba(70, 245, 255, 0.42);
+  --sr-glow-cyan: 0 0 10px rgba(70, 245, 255, 0.28);
+  --sr-glow-lime: 0 0 14px rgba(140, 255, 140, 0.30);
+  --sr-lime: rgb(140, 255, 140);
+}
+
+/* =========================================================
+   VERY slow hue drift (cyan→aqua→green)
+   - PATCH: drift stays, but now only affects background layers
+   ========================================================= */
+@property --sr-hue {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+:root {
+  animation: srHueDrift 7200s linear infinite;
+}
+
+@keyframes srHueDrift {
+  0%   { --sr-hue: 0deg; }
+  45%  { --sr-hue: 28deg; }
+  75%  { --sr-hue: 58deg; }
+  100% { --sr-hue: 0deg; }
+}
+
+/* =========================================================
+   Special user styling (matrix-glitch + lime glow)
+   ========================================================= */
+:where([data-author-id="818166724641030193"]) :where([class*="username"], [class*="headerText"]) {
+  position: relative;
+  color: var(--sr-lime) !important;
+
+  text-shadow:
+    0 0 8px rgba(140, 255, 140, 0.55),
+    0 0 18px rgba(140, 255, 140, 0.32),
+    0 0 26px rgba(70, 245, 255, 0.18) !important;
+
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Noto Sans JP", monospace !important;
+  letter-spacing: 0.35px;
+
+  animation: srNickPulse 6.5s ease-in-out infinite;
+}
+
+:where([data-author-id="818166724641030193"]) :where([class*="username"], [class*="headerText"])::after,
+:where([data-author-id="818166724641030193"]) :where([class*="username"], [class*="headerText"])::before {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  pointer-events: none;
+
+  transform: translate3d(0, 0, 0);
+  mix-blend-mode: screen;
+
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+:where([data-author-id="818166724641030193"]) :where([class*="username"], [class*="headerText"])::after {
+  content: "ﾏﾄﾘｸｽ 九〇 ﾃﾞｰﾀ 監視 量子";
+  color: rgba(70, 245, 255, 0.95);
+  text-shadow:
+    0 0 10px rgba(70, 245, 255, 0.35),
+    0 0 18px rgba(140, 255, 140, 0.18);
+  opacity: 0;
+  animation: srNickScrambleA 1.9s steps(18, end) infinite;
+}
+
+:where([data-author-id="818166724641030193"]) :where([class*="username"], [class*="headerText"])::before {
+  content: "電脳 ﾊｯｸ ﾉｲｽﾞ ﾒﾓﾘ 破片";
+  color: rgba(140, 255, 140, 0.90);
+  text-shadow:
+    0 0 8px rgba(140, 255, 140, 0.30),
+    0 0 14px rgba(70, 245, 255, 0.18);
+  opacity: 0;
+  animation: srNickScrambleB 2.6s steps(22, end) infinite;
+}
+
+@keyframes srNickPulse {
+  0%, 100% {
+    filter: brightness(1) saturate(1.02);
+    text-shadow:
+      0 0 8px rgba(140, 255, 140, 0.50),
+      0 0 18px rgba(140, 255, 140, 0.28),
+      0 0 26px rgba(70, 245, 255, 0.16);
+  }
+  50% {
+    filter: brightness(1.12) saturate(1.06);
+    text-shadow:
+      0 0 10px rgba(140, 255, 140, 0.70),
+      0 0 22px rgba(140, 255, 140, 0.40),
+      0 0 34px rgba(70, 245, 255, 0.22);
+  }
+}
+
+@keyframes srNickScrambleA {
+  0%, 74%, 100% { opacity: 0; transform: translate3d(0,0,0); filter: blur(0); }
+  75% { opacity: 0.85; transform: translate3d(0.6px,-0.2px,0); filter: blur(0.1px); }
+  78% { opacity: 0.15; transform: translate3d(-0.4px,0.3px,0); }
+  81% { opacity: 0.70; transform: translate3d(0.3px,0.1px,0); }
+  84% { opacity: 0.00; }
+  92% { opacity: 0.55; transform: translate3d(-0.2px,-0.2px,0); }
+  95% { opacity: 0.00; }
+}
+
+@keyframes srNickScrambleB {
+  0%, 58%, 100% { opacity: 0; transform: translate3d(0,0,0); filter: blur(0); }
+  59% { opacity: 0.75; transform: translate3d(-0.5px,0.2px,0); filter: blur(0.15px); }
+  63% { opacity: 0.10; transform: translate3d(0.3px,-0.3px,0); }
+  66% { opacity: 0.65; transform: translate3d(-0.2px,0.1px,0); }
+  69% { opacity: 0.00; }
+  88% { opacity: 0.45; transform: translate3d(0.2px,0.2px,0); }
+  91% { opacity: 0.00; }
+}
+
+:where([data-author-id="818166724641030193"]) :where([class*="messageContent"], [class*="markup"]) {
+  text-shadow: 0 0 10px rgba(140, 255, 140, 0.26) !important;
+}
+
+/* =========================================================
+   DM button icon replacement (α/β/γ)
+   ========================================================= */
+.childWrapper__6e9f8.childWrapperNoHoverBg__6e9f8 {
+  position: relative;
+}
+
+.childWrapper__6e9f8.childWrapperNoHoverBg__6e9f8 :where(svg, path) {
+  opacity: 0 !important;
+}
+
+.childWrapper__6e9f8.childWrapperNoHoverBg__6e9f8::before {
+  content: "α";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 22px;
+  height: 22px;
+
+  display: grid;
+  place-items: center;
+
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+
+  color: rgb(70, 245, 255);
+  text-shadow:
+    0 0 6px rgba(70, 245, 255, 0.30),
+    0 0 10px rgba(140, 255, 140, 0.16);
+
+  animation: srGreekCycle 33s steps(1, end) infinite;
+}
+
+@keyframes srGreekCycle {
+  0%   { content: "α"; }
+  33%  { content: "β"; }
+  66%  { content: "γ"; }
+  100% { content: "α"; }
+}
