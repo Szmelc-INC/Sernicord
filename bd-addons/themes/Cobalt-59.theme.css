@@ -1,0 +1,301 @@
+/**
+ * @name Cobalt-59
+ * @author sx66
+ * @forked ungiglio (Discordia)
+ * @version 0.0.7.9
+ * @description Aquamarine frosted glass theme (Discordia/AWKGLASS) with the SAME transparency/colors, but background now comes from szmelc.com/random-gif.php (server redirects to a direct .gif). Hue drift stays on background layers only.
+ */
+
+/* Base theme + modules (upstream) */
+@import url("https://ungiglio.github.io/DiscordDiscordia/AWKGLASS/v2.awkglass.css");
+@import url("https://ungiglio.github.io/DiscordDiscordia/awkglass_code/colored_mentions/mentions.css");
+@import url("https://ungiglio.github.io/DiscordDiscordia/awkglass_code/colored_userlist/userlist.css");
+@import url("https://ungiglio.github.io/DiscordDiscordia/awkglass_code/title_bar/custom_title.css");
+
+/* =========================================================
+   PERF TOGGLES (edit here)
+   ========================================================= */
+:root {
+  /* 1 = full effects, 0 = lighter (no blur, no dim) */
+  --sr-perf: 1;
+
+  /* when --sr-perf: 0 */
+  --sr-perf-blur: 0px;
+  --sr-perf-dim: 1;
+}
+
+/* =========================================================
+   BACKGROUND CONFIG (PHP hook: random per start)
+   - IMPORTANT: random-gif.php MUST redirect to https://i.imgur.com/<id>.gif
+   - No slideshow. One background per app start.
+   ========================================================= */
+:root {
+  --sr-bg-enabled: 1; /* 1 = on, 0 = off */
+
+  /* Background render tuning (kept consistent with your original look) */
+  --sr-bg-dim: 0.52;   /* overall dim (lower = brighter) */
+  --sr-bg-blur: 10px;  /* background blur */
+  --sr-bg-scale: 1.06; /* slight zoom to hide edges */
+
+  /* Fallback if endpoint ever fails */
+  --sr-bg-fallback: url("https://i.imgur.com/kXamYkS.gif");
+
+  /* PHP endpoint (redirects to direct GIF) */
+  --sr-bg-url: url("https://szmelc.com/random-gif.php");
+
+  /* Effective background (try php first, then fallback) */
+  --sr-bg-image: var(--sr-bg-url), var(--sr-bg-fallback);
+}
+
+/* =========================================================
+   BACKGROUND ENGINE (2-layer kept for your existing vibe)
+   - Uses ::before only as the active background.
+   - ::after is kept as a reserved layer (future crossfade) but static/hidden.
+   - Hue drift + blur/dim apply ONLY to background layers.
+   ========================================================= */
+#app-mount::before,
+#app-mount::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+
+  filter:
+    hue-rotate(var(--sr-hue))
+    blur(var(--sr-bg-blur))
+    brightness(var(--sr-bg-dim));
+  transform: scale(var(--sr-bg-scale));
+  will-change: opacity, background-image;
+
+  opacity: calc(var(--sr-bg-enabled) * 1);
+}
+
+/* PERF mode: kill blur + dim quickly */
+:root[style*="--sr-perf: 0"] #app-mount::before,
+:root[style*="--sr-perf: 0"] #app-mount::after {
+  filter:
+    hue-rotate(var(--sr-hue))
+    blur(var(--sr-perf-blur))
+    brightness(var(--sr-perf-dim));
+}
+
+/* Active layer uses the PHP-selected GIF */
+#app-mount::before {
+  background-image: var(--sr-bg-image);
+  opacity: calc(var(--sr-bg-enabled) * 1);
+}
+
+/* Reserve layer (kept, but disabled so it doesn't interfere) */
+#app-mount::after {
+  background-image: none;
+  opacity: 0;
+}
+
+/* Make sure the actual app sits above the background layer (keep as your base) */
+#app-mount > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* =========================================================
+   THEME VARIABLES (Discordia fork palette) — unchanged
+   ========================================================= */
+:root {
+  --rgb-highlight: 30, 190, 205;
+  --rgb-close-button: 255, 64, 96;
+  --rgb-online-color: 0, 255, 210;
+  --rgb-afk-color: 255, 230, 80;
+  --rgb-dnd-color: 255, 70, 70;
+  --rgb-streaming-color: 140, 80, 255;
+  --status-danger-rgb: rgb(255, 64, 96);
+
+  --transition-time: .3s;
+
+  --custom-title-text: "Strontium-90";
+  --custom-title-font-size: 14px;
+  --custom-title-font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, var(--font-primary);
+
+  --custom-channel-header-color: rgb(200, 255, 255);
+  --custom-channel-icon: rgb(70, 190, 205);
+  --channel-icon: rgb(70, 190, 205) !important;
+  --custom-selected-channel-color: rgb(110, 255, 230);
+
+  --cat-custom-color-rgba: 45, 165, 180;
+  --cat-custom-color: rgb(var(--cat-custom-color-rgba));
+
+  --custom-spoiler-color: rgb(60, 220, 210) !important;
+
+  --darkPurple-background: rgb(0, 10, 16);
+
+  /* Keep old var for compatibility */
+  --custom-image-url: var(--sr-bg-url);
+
+  --app-blur: 10px;
+
+  --sr-frame-cyan: rgba(70, 245, 255, 0.42);
+  --sr-glow-cyan: 0 0 10px rgba(70, 245, 255, 0.28);
+  --sr-glow-lime: 0 0 14px rgba(140, 255, 140, 0.30);
+  --sr-lime: rgb(140, 255, 140);
+}
+
+/* =========================================================
+   VERY slow hue drift (cyan→aqua→green) — unchanged
+   ========================================================= */
+@property --sr-hue {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+:root {
+  animation: srHueDrift 7200s linear infinite;
+}
+
+@keyframes srHueDrift {
+  0%   { --sr-hue: 0deg; }
+  45%  { --sr-hue: 28deg; }
+  75%  { --sr-hue: 58deg; }
+  100% { --sr-hue: 0deg; }
+}
+
+/* =========================================================
+   Special user styling (matrix-glitch + lime glow) — unchanged
+   ========================================================= */
+:where([data-author-id="818166724641030193"]) :where([class*="username"], [class*="headerText"]) {
+  position: relative;
+  color: var(--sr-lime) !important;
+
+  text-shadow:
+    0 0 8px rgba(140, 255, 140, 0.55),
+    0 0 18px rgba(140, 255, 140, 0.32),
+    0 0 26px rgba(70, 245, 255, 0.18) !important;
+
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Noto Sans JP", monospace !important;
+  letter-spacing: 0.35px;
+
+  animation: srNickPulse 6.5s ease-in-out infinite;
+}
+
+:where([data-author-id="818166724641030193"]) :where([class*="username"], [class*="headerText"])::after,
+:where([data-author-id="818166724641030193"]) :where([class*="username"], [class*="headerText"])::before {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  pointer-events: none;
+
+  transform: translate3d(0, 0, 0);
+  mix-blend-mode: screen;
+
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+:where([data-author-id="818166724641030193"]) :where([class*="username"], [class*="headerText"])::after {
+  content: "ﾏﾄﾘｸｽ 九〇 ﾃﾞｰﾀ 監視 量子";
+  color: rgba(70, 245, 255, 0.95);
+  text-shadow:
+    0 0 10px rgba(70, 245, 255, 0.35),
+    0 0 18px rgba(140, 255, 140, 0.18);
+  opacity: 0;
+  animation: srNickScrambleA 1.9s steps(18, end) infinite;
+}
+
+:where([data-author-id="818166724641030193"]) :where([class*="username"], [class*="headerText"])::before {
+  content: "電脳 ﾊｯｸ ﾉｲｽﾞ ﾒﾓﾘ 破片";
+  color: rgba(140, 255, 140, 0.90);
+  text-shadow:
+    0 0 8px rgba(140, 255, 140, 0.30),
+    0 0 14px rgba(70, 245, 255, 0.18);
+  opacity: 0;
+  animation: srNickScrambleB 2.6s steps(22, end) infinite;
+}
+
+@keyframes srNickPulse {
+  0%, 100% {
+    filter: brightness(1) saturate(1.02);
+    text-shadow:
+      0 0 8px rgba(140, 255, 140, 0.50),
+      0 0 18px rgba(140, 255, 140, 0.28),
+      0 0 26px rgba(70, 245, 255, 0.16);
+  }
+  50% {
+    filter: brightness(1.12) saturate(1.06);
+    text-shadow:
+      0 0 10px rgba(140, 255, 140, 0.70),
+      0 0 22px rgba(140, 255, 140, 0.40),
+      0 0 34px rgba(70, 245, 255, 0.22);
+  }
+}
+
+@keyframes srNickScrambleA {
+  0%, 74%, 100% { opacity: 0; transform: translate3d(0,0,0); filter: blur(0); }
+  75% { opacity: 0.85; transform: translate3d(0.6px,-0.2px,0); filter: blur(0.1px); }
+  78% { opacity: 0.15; transform: translate3d(-0.4px,0.3px,0); }
+  81% { opacity: 0.70; transform: translate3d(0.3px,0.1px,0); }
+  84% { opacity: 0.00; }
+  92% { opacity: 0.55; transform: translate3d(-0.2px,-0.2px,0); }
+  95% { opacity: 0.00; }
+}
+
+@keyframes srNickScrambleB {
+  0%, 58%, 100% { opacity: 0; transform: translate3d(0,0,0); filter: blur(0); }
+  59% { opacity: 0.75; transform: translate3d(-0.5px,0.2px,0); filter: blur(0.15px); }
+  63% { opacity: 0.10; transform: translate3d(0.3px,-0.3px,0); }
+  66% { opacity: 0.65; transform: translate3d(-0.2px,0.1px,0); }
+  69% { opacity: 0.00; }
+  88% { opacity: 0.45; transform: translate3d(0.2px,0.2px,0); }
+  91% { opacity: 0.00; }
+}
+
+:where([data-author-id="818166724641030193"]) :where([class*="messageContent"], [class*="markup"]) {
+  text-shadow: 0 0 10px rgba(140, 255, 140, 0.26) !important;
+}
+
+/* =========================================================
+   DM button icon replacement (α/β/γ) — unchanged
+   ========================================================= */
+.childWrapper__6e9f8.childWrapperNoHoverBg__6e9f8 {
+  position: relative;
+}
+
+.childWrapper__6e9f8.childWrapperNoHoverBg__6e9f8 :where(svg, path) {
+  opacity: 0 !important;
+}
+
+.childWrapper__6e9f8.childWrapperNoHoverBg__6e9f8::before {
+  content: "α";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 22px;
+  height: 22px;
+
+  display: grid;
+  place-items: center;
+
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+
+  color: rgb(70, 245, 255);
+  text-shadow:
+    0 0 6px rgba(70, 245, 255, 0.30),
+    0 0 10px rgba(140, 255, 140, 0.16);
+
+  animation: srGreekCycle 33s steps(1, end) infinite;
+}
+
+@keyframes srGreekCycle {
+  0%   { content: "α"; }
+  33%  { content: "β"; }
+  66%  { content: "γ"; }
+  100% { content: "α"; }
+}
+
